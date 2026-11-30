@@ -115,6 +115,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
   const [snakeUrl, setSnakeUrl] = useState("");
   const [runStatus, setRunStatus] = useState<RunStatus>("idle");
   const [snakeInfo, setSnakeInfo] = useState<SnakeInfo | null>(null);
+  const [isDemoRun, setIsDemoRun] = useState(false);
   const [infoWarning, setInfoWarning] = useState("");
   const [localPanel, setLocalPanel] = useState(false);
   const [results, setResults] = useState<Record<string, CheckResult>>({});
@@ -187,12 +188,13 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
     };
   };
 
-  const startRun = async (url: string) => {
+  const startRun = async (url: string, demoRun = false) => {
     const trimmed = url.trim();
     if (!trimmed || running || !allIds.length) return;
 
     const token = runTokenRef.current + 1;
     runTokenRef.current = token;
+    setIsDemoRun(demoRun);
     resultsRef.current = {};
     setRunStatus("running");
     setLocalPanel(false);
@@ -266,12 +268,12 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
 
   const submitRun = (event: FormEvent) => {
     event.preventDefault();
-    void startRun(snakeUrl);
+    void startRun(snakeUrl, false);
   };
 
   const startDemo = () => {
     setSnakeUrl(DEMO_SNAKE_URL);
-    void startRun(DEMO_SNAKE_URL);
+    void startRun(DEMO_SNAKE_URL, true);
   };
 
   const selectScenario = (id: string) => {
@@ -302,29 +304,35 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
             aria-label="Snake URL"
             spellCheck={false}
           />
-          <button
-            className="run-button"
-            type="submit"
-            disabled={running || !snakeUrl.trim()}
-          >
-            {running ? "Running..." : "Run checks"}
-          </button>
+          <div className="run-actions">
+            <button
+              className="run-button"
+              type="submit"
+              disabled={running || !snakeUrl.trim()}
+            >
+              {running ? "Running..." : "Run checks"}
+            </button>
+            <div className="demo-control">
+              <span className="demo-caption">No snake of your own?</span>
+              <button
+                className="demo-button"
+                type="button"
+                onClick={startDemo}
+                disabled={running}
+              >
+                <span className="demo-title">
+                  <svg className="demo-play" viewBox="0 0 12 12" aria-hidden="true">
+                    <path d="M2 1.5v9l8-4.5z" fill="currentColor" />
+                  </svg>
+                  Run {DEMO_SNAKE_NAME}
+                </span>
+                <span className="demo-subtitle">
+                  demo snake by {DEMO_SNAKE_AUTHOR}
+                </span>
+              </button>
+            </div>
+          </div>
         </form>
-
-        <button className="demo-button" type="button" onClick={startDemo} disabled={running}>
-          Run demo snake:{" "}
-          <a
-            className="demo-name-link"
-            href={DEMO_SNAKE_HREF}
-            target="_blank"
-            rel="noreferrer"
-            onClick={(event) => event.stopPropagation()}
-          >
-            {DEMO_SNAKE_NAME}
-          </a>{" "}
-          by {DEMO_SNAKE_AUTHOR}
-        </button>
-
 
         {snakeInfo ? (
           <div className="snake-strip">
@@ -447,9 +455,19 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
         </div>
         <div className="tiles-head">
           <h2>{runStatus === "done" ? "Results" : "Scenarios"}</h2>
-          {runStatus === "done" ? (
-            <span className="tiles-note">failures, then timeouts, then errors, then passes</span>
-          ) : null}
+          <div className="tiles-head-side">
+            {isDemoRun && (running || runStatus === "done") ? (
+              <span className="demo-checking">
+                checking{" "}
+                <a href={DEMO_SNAKE_HREF} target="_blank" rel="noreferrer">
+                  {DEMO_SNAKE_NAME}
+                </a>
+              </span>
+            ) : null}
+            {runStatus === "done" ? (
+              <span className="tiles-note">failures, then timeouts, then errors, then passes</span>
+            ) : null}
+          </div>
         </div>
         <div className="tiles">
           {displayOrder.map((id) => {
