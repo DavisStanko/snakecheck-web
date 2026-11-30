@@ -162,7 +162,7 @@ def validate_snake_url(value):
     host = parsed.hostname
     try:
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    except socket.gaierror:
+    except (socket.gaierror, OSError):
         raise Rejected(502, "unreachable", f"Could not resolve {host}.")
 
     addresses = []
