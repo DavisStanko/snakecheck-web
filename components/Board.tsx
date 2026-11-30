@@ -2,51 +2,60 @@
 
 import { useEffect, useId, useState } from "react";
 
-import type { Board as BoardState, Point, Snake, SnakeInfo, Verdict } from "@/lib/types";
+import type {
+  Board as BoardState,
+  Point,
+  Snake,
+  SnakeInfo,
+  Verdict,
+} from "@/lib/types";
 
 const CELL = 40;
 const GAP = 4;
 const PAD = 10;
 const OPPONENT_COLORS = ["#ef4444", "#f59e0b", "#06b6d4", "#8b5cf6", "#ec4899", "#64748b"];
 
-type SvgAsset = { viewBox: string; inner: string };
+type SvgAsset = { inner: string };
 type AssetKind = "head" | "tail";
+type LoadedAsset = { key: string; asset: SvgAsset | null };
 
 const assetCache = new Map<string, Promise<SvgAsset | null>>();
+
+async function fetchAsset(kind: AssetKind, name: string): Promise<SvgAsset | null> {
+  const response = await fetch(
+    `/customizations/${kind}s/${encodeURIComponent(name)}.svg`,
+  );
+  if (!response.ok) return null;
+  const text = await response.text();
+  const document = new DOMParser().parseFromString(text, "image/svg+xml");
+  const root = document.documentElement;
+  if (!root || root.nodeName.toLowerCase() === "parsererror") return null;
+  return { inner: root.innerHTML };
+}
 
 function loadAsset(kind: AssetKind, name: string): Promise<SvgAsset | null> {
   const key = `${kind}:${name}`;
   const cached = assetCache.get(key);
   if (cached) return cached;
 
-  const promise = fetch(
-    `https://media.battlesnake.com/snakes/${kind}s/${encodeURIComponent(name)}.svg`,
-  )
-    .then(async (response) => {
-      if (!response.ok) return null;
-      const text = await response.text();
-      const document = new DOMParser().parseFromString(text, "image/svg+xml");
-      const root = document.documentElement;
-      if (!root || root.nodeName.toLowerCase() === "parsererror") return null;
-      return {
-        viewBox: root.getAttribute("viewBox") || "0 0 100 100",
-        inner: root.innerHTML,
-      };
-    })
-    .catch(() => null);
+  const promise = (async () => {
+    const requested = await fetchAsset(kind, name).catch(() => null);
+    if (requested) return requested;
+    if (name !== "default") {
+      return fetchAsset(kind, "default").catch(() => null);
+    }
+    return null;
+  })();
 
   assetCache.set(key, promise);
   return promise;
 }
 
-function useSvgAsset(kind: AssetKind, name: string | undefined) {
-  const key = name ? `${kind}:${name}` : null;
-  const [loaded, setLoaded] = useState<{ key: string; asset: SvgAsset | null } | null>(
-    null,
-  );
+function useSvgAsset(kind: AssetKind, name: string) {
+  const key = `${kind}:${name}`;
+  const [loaded, setLoaded] = useState<LoadedAsset | null>(null);
 
   useEffect(() => {
-    if (!key || !name) return;
     let alive = true;
     loadAsset(kind, name).then((asset) => {
       if (alive) setLoaded({ key, asset });
@@ -56,78 +65,123 @@ function useSvgAsset(kind: AssetKind, name: string | undefined) {
     };
   }, [key, kind, name]);
 
-  return key && loaded?.key === key ? loaded.asset : null;
+  return loaded?.key === key ? loaded.asset : null;
 }
 
 function pointKey(point: Point) {
   return `${point.x},${point.y}`;
 }
 
-function directionAngle(from: Point | undefined, to: Point | undefined) {
-  if (!from || !to) return 0;
-  return (Math.atan2(-(to.y - from.y), to.x - from.x) * 180) / Math.PI;
+function validColor(color: string | undefined): color is string {
+  return Boolean(color && /^#[0-9a-fA-F]{6}$/.test(color));
 }
 
-function viewBoxCenter(viewBox: string) {
-  const values = viewBox
-    .trim()
-    .split(/[\s,]+/)
-    .map(Number);
-  if (values.length !== 4 || values.some(Number.isNaN)) return { x: 50, y: 50 };
-  return { x: values[0] + values[2] / 2, y: values[1] + values[3] / 2 };
+function headTransform(body: Point[]) {
+  const head = body[0];
+  const neck = body[1] ?? head;
+  if (!head) return "";
+  if (head.x < neck.x) return "scale(-1,1) translate(-100, 0)";
+  if (head.y > neck.y) return "rotate(-90, 50, 50)";
+  if (head.y < neck.y) return "rotate(90, 50, 50)";
+  return "";
 }
 
-function CustomAsset({
-  asset,
-  x,
-  y,
-  angle,
-  color,
+function tailTransform(body: Point[]) {
+  const tail = body[body.length - 1];
+  if (!tail) return "";
+  let index = body.length - 2;
+  let preTail = body[index];
+  while (preTail && preTail.x === tail.x && preTail.y === tail.y) {
+    index -= 1;
+    preTail = body[index];
+  }
+  if (!preTail) return "";
+  if (preTail.x > tail.x) return "scale(-1,1) translate(-100,0)";
+  if (preTail.y > tail.y) return "scale(-1,1) translate(-100,0) rotate(90, 50, 50)";
+  if (preTail.y < tail.y) return "scale(-1,1) translate(-100,0) rotate(-90, 50, 50)";
+  return "";
+}
+
+function SnakeSprite({
+  snake,
+  fallbackColor,
+  isYou,
+  snakeInfo,
+  cellX,
+  cellY,
 }: {
-  asset: SvgAsset;
-  x: number;
-  y: number;
-  angle: number;
-  color: string;
+  snake: Snake;
+  fallbackColor: string;
+  isYou: boolean;
+  snakeInfo: SnakeInfo | null;
+  cellX: (x: number) => number;
+  cellY: (y: number) => number;
 }) {
-  const center = viewBoxCenter(asset.viewBox);
-  return (
-    <svg
-      x={x - CELL / 2}
-      y={y - CELL / 2}
-      width={CELL}
-      height={CELL}
-      viewBox={asset.viewBox}
-      overflow="visible"
-      aria-hidden="true"
-    >
-      <g
-        fill={color}
-        transform={`rotate(${angle} ${center.x} ${center.y})`}
-        dangerouslySetInnerHTML={{ __html: asset.inner }}
-      />
-    </svg>
-  );
-}
+  const custom = snake.customizations ?? {};
+  const color = validColor(custom.color)
+    ? custom.color
+    : isYou && validColor(snakeInfo?.color)
+      ? snakeInfo.color
+      : fallbackColor;
+  const headName = custom.head || (isYou ? snakeInfo?.head : undefined) || "default";
+  const tailName = custom.tail || (isYou ? snakeInfo?.tail : undefined) || "default";
+  const headAsset = useSvgAsset("head", headName);
+  const tailAsset = useSvgAsset("tail", tailName);
 
-function GenericHead({
-  x,
-  y,
-  color,
-  angle,
-}: {
-  x: number;
-  y: number;
-  color: string;
-  angle: number;
-}) {
+  const body = snake.body ?? [];
+  const head = body[0];
+  const tail = body[body.length - 1];
+  const points = body
+    .map((point) => `${cellX(point.x) + CELL / 2},${cellY(point.y) + CELL / 2}`)
+    .join(" ");
+  const tailVisible = tail && head && !(tail.x === head.x && tail.y === head.y);
+
   return (
-    <g transform={`rotate(${angle} ${x} ${y})`}>
-      <circle cx={x} cy={y} r={CELL * 0.38} fill={color} stroke="rgba(15,23,42,.18)" />
-      <circle cx={x + CELL * 0.12} cy={y - CELL * 0.11} r={CELL * 0.075} fill="#fff" />
-      <circle cx={x + CELL * 0.12} cy={y + CELL * 0.11} r={CELL * 0.075} fill="#fff" />
-      <circle cx={x + CELL * 0.145} cy={y - CELL * 0.11} r={CELL * 0.032} fill="#0f172a" />
-      <circle cx={x + CELL * 0.145} cy={y + CELL * 0.11} r={CELL * 0.032} fill="#0f172a" />
+    <g>
+      {tailVisible && tailAsset ? (
+        <svg
+          x={cellX(tail.x)}
+          y={cellY(tail.y)}
+          width={CELL}
+          height={CELL}
+          viewBox="0 0 100 100"
+          fill={color}
+          overflow="visible"
+          aria-hidden="true"
+        >
+          <g
+            transform={tailTransform(body)}
+            dangerouslySetInnerHTML={{ __html: tailAsset.inner }}
+          />
+        </svg>
+      ) : null}
+      {body.length > 1 ? (
+        <polyline
+          points={points}
+          fill="none"
+          stroke={color}
+          strokeWidth={CELL}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : null}
+      {head && headAsset ? (
+        <svg
+          x={cellX(head.x)}
+          y={cellY(head.y)}
+          width={CELL}
+          height={CELL}
+          viewBox="0 0 100 100"
+          fill={color}
+          overflow="visible"
+          aria-hidden="true"
+        >
+          <g
+            transform={headTransform(body)}
+            dangerouslySetInnerHTML={{ __html: headAsset.inner }}
+          />
+        </svg>
+      ) : null}
     </g>
   );
 }
@@ -145,8 +199,6 @@ export default function Board({
   played?: string | null;
   verdict?: Verdict;
 }) {
-  const headAsset = useSvgAsset("head", snakeInfo?.head);
-  const tailAsset = useSvgAsset("tail", snakeInfo?.tail);
   const markerId = useId().replace(/:/g, "");
 
   const width = Math.max(1, board.width || 11);
@@ -163,11 +215,19 @@ export default function Board({
   const food = board.food ?? [];
   const hazards = board.hazards ?? [];
 
-  const colorFor = (snake: Snake, index: number) => {
-    if (snake.id === youId) return snakeInfo?.color ?? "#22c55e";
-    const opponentIndex = Math.max(0, index - 1);
-    return OPPONENT_COLORS[opponentIndex % OPPONENT_COLORS.length];
-  };
+  let opponentIndex = 0;
+  const fallbackColors = new Map<string, string>();
+  for (const snake of snakes) {
+    if (snake.id === youId) {
+      fallbackColors.set(snake.id, snakeInfo?.color ?? "#22c55e");
+    } else {
+      fallbackColors.set(
+        snake.id,
+        OPPONENT_COLORS[opponentIndex % OPPONENT_COLORS.length],
+      );
+      opponentIndex += 1;
+    }
+  }
 
   const you = snakes.find((snake) => snake.id === youId);
   const youHead = you?.body?.[0];
@@ -227,75 +287,17 @@ export default function Board({
         );
       })}
 
-      {snakes.map((snake, index) => {
-        const color = colorFor(snake, index);
-        const body = snake.body ?? [];
-        const points = body.map((point) => `${centerX(point.x)},${centerY(point.y)}`).join(" ");
-        if (!points) return null;
-        return (
-          <g key={`body-${snake.id}`} filter={`url(#${markerId}-shadow)`}>
-            <polyline
-              points={points}
-              fill="none"
-              stroke={color}
-              strokeWidth={CELL * 0.62}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </g>
-        );
-      })}
-
-      {snakes.map((snake, index) => {
-        const body = snake.body ?? [];
-        const head = body[0];
-        const neck = body[1] ?? head;
-        const tail = body[body.length - 1];
-        const beforeTail = body[body.length - 2] ?? tail;
-        const color = colorFor(snake, index);
-        if (!head) return null;
-        const isYou = snake.id === youId;
-        const headAngle = directionAngle(neck, head);
-        const tailAngle = directionAngle(beforeTail, tail);
-
-        return (
-          <g key={`ends-${snake.id}`}>
-            {tail && isYou && tailAsset ? (
-              <CustomAsset
-                asset={tailAsset}
-                x={centerX(tail.x)}
-                y={centerY(tail.y)}
-                angle={tailAngle}
-                color={color}
-              />
-            ) : tail ? (
-              <circle
-                cx={centerX(tail.x)}
-                cy={centerY(tail.y)}
-                r={CELL * 0.22}
-                fill={color}
-                opacity={0.95}
-              />
-            ) : null}
-            {isYou && headAsset ? (
-              <CustomAsset
-                asset={headAsset}
-                x={centerX(head.x)}
-                y={centerY(head.y)}
-                angle={headAngle}
-                color={color}
-              />
-            ) : (
-              <GenericHead
-                x={centerX(head.x)}
-                y={centerY(head.y)}
-                color={color}
-                angle={headAngle}
-              />
-            )}
-          </g>
-        );
-      })}
+      {snakes.map((snake) => (
+        <SnakeSprite
+          key={`snake-${snake.id}`}
+          snake={snake}
+          fallbackColor={fallbackColors.get(snake.id) ?? "#64748b"}
+          isYou={snake.id === youId}
+          snakeInfo={snakeInfo}
+          cellX={cellX}
+          cellY={cellY}
+        />
+      ))}
 
       {hazards.map((hazard) => (
         <rect

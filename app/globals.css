@@ -196,28 +196,14 @@ code {
   border-top: 1px dashed var(--line);
 }
 
-.segmented {
-  display: inline-flex;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 4px;
+.suite-label {
+  color: #a55a7d;
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
-.segmented button {
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  border-radius: 999px;
-  padding: 8px 14px;
-  font-size: 0.9rem;
-  font-weight: 700;
-}
-
-.segmented button.selected {
-  background: #8e2d5b;
-  color: #fff;
-}
 
 .counter {
   display: flex;
@@ -611,12 +597,6 @@ code {
   max-width: 150px;
 }
 
-.gh-arrow {
-  width: 62px;
-  height: 38px;
-  color: #9b3d6a;
-  margin: 0 -2px -4px -4px;
-}
 
 .gh-logo {
   display: inline-flex;
@@ -684,7 +664,4 @@ code {
     max-width: 116px;
   }
 
-  .gh-arrow {
-    width: 46px;
-  }
 }

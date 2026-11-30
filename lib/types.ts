@@ -1,5 +1,11 @@
 export type Point = { x: number; y: number };
 
+export type SnakeCustomizations = {
+  color?: string;
+  head?: string;
+  tail?: string;
+};
+
 export type Snake = {
   id: string;
   name?: string;
@@ -7,6 +13,7 @@ export type Snake = {
   body: Point[];
   head?: Point;
   length?: number;
+  customizations?: SnakeCustomizations;
 };
 
 export type Board = {
