@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# snakecheck web demo
 
-## Getting Started
+**Watch the snakecheck scenarios run against any Battlesnake, live on a real board.**
 
-First, run the development server:
+This is the public web demo for [snakecheck](https://github.com/DavisStanko/snakecheck), a command-line tool that sends fixed tactical positions to a Battlesnake's `/move` endpoint and grades the replies. Enter a snake URL and the page runs a curated demo set (about 40 scenarios) or the full suite, showing each board, the played move, latency, and the verdict as results arrive.
+
+The page uses the same scenario JSON and grading code as the CLI because the CLI is checked out as a git submodule at `snakecheck/`. The Next.js app serves the page; the API routes are Python serverless functions in `api/`. Run results live in page state only: there is no database or account system.
+
+The web version cannot reach a visitor's local snake. If the URL validation rejects an address as local or private, the page explains that the CLI runs the same checks from your machine in under a minute.
+
+## Local development
 
 ```bash
+git clone --recurse-submodules https://github.com/DavisStanko/snakecheck-web.git
+cd snakecheck-web
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`npm run dev` starts Next.js on port 3000 and a local Python server for the API routes on port 3001. Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Other checks:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run typecheck
+npm run lint
+npm run build
+```
 
-## Learn More
+## How it works
 
-To learn more about Next.js, take a look at the following resources:
+- `POST /api/snake-info` validates the snake URL, calls `GET` on the snake, and returns its display info.
+- `POST /api/check` validates the URL, loads one scenario from the submodule, POSTs the completed scenario payload to `<snakeUrl>/move`, measures latency, and returns the board, expectation, played move, latency, and verdict.
+- URL validation resolves every address and rejects private, loopback, link-local, reserved, and cloud metadata ranges before any outbound request. Redirects are not followed. Requests time out after 5 seconds and response bodies are capped at 64 KB.
+- The browser runs checks with a concurrency of 8.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deployment
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The repository is set up for Vercel with the Next.js app and the Python functions in the same project. The Python functions import the pinned `snakecheck/snakecheck.py` from the submodule.
 
-## Deploy on Vercel
+Remaining steps if the Vercel CLI is not available or not signed in:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Install the Vercel CLI and sign in: `npm i -g vercel && vercel login`.
+2. Link or create the project from this directory: `vercel link` (or `vercel --yes`), then confirm the Python runtime is detected for `api/*.py`.
+3. Deploy: `vercel --prod`.
+4. In the Vercel project, add the domain `snakecheck.davisstanko.com` and point the DNS record at Vercel as instructed by the dashboard.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## License
+
+This project uses the GPL-3.0 license. See the [LICENSE.md](LICENSE.md) file for details.

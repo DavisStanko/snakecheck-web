@@ -1,0 +1,3 @@
+[submodule "snakecheck"]
+	path = snakecheck
+	url = https://github.com/DavisStanko/snakecheck.git

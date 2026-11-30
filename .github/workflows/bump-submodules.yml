@@ -1,0 +1,93 @@
+name: Bump snakecheck submodule
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bump-snakecheck-submodule
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Advance snakecheck to latest main
+        run: |
+          git -C snakecheck fetch --depth=1 origin main
+          git -C snakecheck checkout --detach origin/main
+          echo "snakecheck is at $(git -C snakecheck rev-parse HEAD)"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify scenario JSON still parses
+        run: |
+          python3 - <<'PY'
+          import glob
+          import json
+
+          files = sorted(glob.glob("snakecheck/scenarios/*.json"))
+          assert files, "no scenario files found"
+          for filename in files:
+              with open(filename, encoding="utf-8") as handle:
+                  json.load(handle)
+          print(f"{len(files)} scenario files parse")
+          PY
+
+      - name: Verify Python API functions import
+        run: |
+          python3 - <<'PY'
+          import importlib.util
+          import os
+          import sys
+
+          sys.path.insert(0, "api")
+          import _lib
+
+          print(_lib.verify_imports())
+          for filename in ("api/check.py", "api/snake-info.py"):
+              name = "fn_" + os.path.basename(filename).replace("-", "_").replace(".py", "")
+              spec = importlib.util.spec_from_file_location(name, filename)
+              module = importlib.util.module_from_spec(spec)
+              spec.loader.exec_module(module)
+              assert hasattr(module, "handler"), filename
+          print("API handlers import")
+          PY
+
+      - name: Typecheck TypeScript
+        run: npm run typecheck
+
+      - name: Commit and push the bump
+        run: |
+          if git diff --quiet -- snakecheck; then
+            echo "snakecheck is already at the latest main"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add snakecheck
+          git commit -m "chore: bump snakecheck submodule"
+          git push origin HEAD:main

@@ -1,0 +1,45 @@
+import fs from "node:fs";
+import path from "node:path";
+
+import type { Scenario } from "./types";
+
+const scenarioDir = path.join(process.cwd(), "snakecheck", "scenarios");
+
+export function loadScenarios(): Scenario[] {
+  const files = fs
+    .readdirSync(scenarioDir)
+    .filter((file) => file.endsWith(".json"))
+    .sort();
+
+  return files.map((file) => {
+    const raw = JSON.parse(
+      fs.readFileSync(path.join(scenarioDir, file), "utf8"),
+    ) as {
+      name: string;
+      mode?: string;
+      note?: string;
+      expect: Scenario["expect"];
+      payload: {
+        board: Scenario["board"];
+        you: { id: string };
+        turn?: number;
+      };
+    };
+
+    return {
+      id: raw.name,
+      name: raw.name,
+      mode: raw.mode ?? "standard",
+      note: raw.note ?? "",
+      expect: raw.expect,
+      board: {
+        ...raw.payload.board,
+        food: raw.payload.board.food ?? [],
+        hazards: raw.payload.board.hazards ?? [],
+        snakes: raw.payload.board.snakes ?? [],
+      },
+      you: raw.payload.you,
+      turn: raw.payload.turn ?? 0,
+    };
+  });
+}
