@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 
+import { useSvgAsset } from "@/lib/customizationAssets";
 import type {
   Board as BoardState,
   Point,
@@ -14,59 +15,6 @@ const CELL = 40;
 const GAP = 4;
 const PAD = 10;
 const OPPONENT_COLORS = ["#ef4444", "#f59e0b", "#06b6d4", "#8b5cf6", "#ec4899", "#64748b"];
-
-type SvgAsset = { inner: string };
-type AssetKind = "head" | "tail";
-type LoadedAsset = { key: string; asset: SvgAsset | null };
-
-const assetCache = new Map<string, Promise<SvgAsset | null>>();
-
-async function fetchAsset(kind: AssetKind, name: string): Promise<SvgAsset | null> {
-  const response = await fetch(
-    `/customizations/${kind}s/${encodeURIComponent(name)}.svg`,
-  );
-  if (!response.ok) return null;
-  const text = await response.text();
-  const document = new DOMParser().parseFromString(text, "image/svg+xml");
-  const root = document.documentElement;
-  if (!root || root.nodeName.toLowerCase() === "parsererror") return null;
-  return { inner: root.innerHTML };
-}
-
-function loadAsset(kind: AssetKind, name: string): Promise<SvgAsset | null> {
-  const key = `${kind}:${name}`;
-  const cached = assetCache.get(key);
-  if (cached) return cached;
-
-  const promise = (async () => {
-    const requested = await fetchAsset(kind, name).catch(() => null);
-    if (requested) return requested;
-    if (name !== "default") {
-      return fetchAsset(kind, "default").catch(() => null);
-    }
-    return null;
-  })();
-
-  assetCache.set(key, promise);
-  return promise;
-}
-
-function useSvgAsset(kind: AssetKind, name: string) {
-  const key = `${kind}:${name}`;
-  const [loaded, setLoaded] = useState<LoadedAsset | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    loadAsset(kind, name).then((asset) => {
-      if (alive) setLoaded({ key, asset });
-    });
-    return () => {
-      alive = false;
-    };
-  }, [key, kind, name]);
-
-  return loaded?.key === key ? loaded.asset : null;
-}
 
 function pointKey(point: Point) {
   return `${point.x},${point.y}`;
@@ -161,7 +109,7 @@ function SnakeSprite({
           fill="none"
           stroke={color}
           strokeWidth={CELL}
-          strokeLinecap="round"
+          strokeLinecap="butt"
           strokeLinejoin="round"
         />
       ) : null}

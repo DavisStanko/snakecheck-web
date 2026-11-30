@@ -153,56 +153,27 @@ code {
   transform: translateY(-1px);
 }
 
-.demo-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 12px;
-}
-
 .demo-button {
+  margin-top: 12px;
   background: #ffd9e8;
   color: #762041;
   border: 1px solid rgba(142, 45, 91, 0.2);
   padding: 10px 15px;
+  text-align: left;
 }
 
 .demo-button:hover:not(:disabled) {
   background: #ffcbdf;
 }
 
-.demo-link {
-  color: var(--muted);
-  font-size: 0.94rem;
-}
-
-.demo-link a {
-  color: #962f60;
-  font-weight: 800;
+.demo-name-link {
+  color: inherit;
+  font-weight: 900;
   text-decoration: underline;
   text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
 }
 
-.run-options {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px dashed var(--line);
-}
-
-.suite-label {
-  color: #a55a7d;
-  font-size: 0.86rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
 
 
 .counter {
@@ -228,6 +199,10 @@ code {
 
 .stat.timeout {
   color: var(--amber);
+}
+
+.stat.error {
+  color: #374151;
 }
 
 .snake-strip {
@@ -274,10 +249,14 @@ code {
   color: #7c4a03;
 }
 
-.error,
-.reason {
+.error {
   background: #ffe0e2;
   color: #8f1d24;
+}
+
+.reason {
+  background: #e5e7eb;
+  color: #374151;
 }
 
 .local-panel {
@@ -339,7 +318,6 @@ code {
   display: block;
   width: 100%;
   height: auto;
-  max-height: 620px;
 }
 
 .detail-column {
@@ -373,8 +351,7 @@ code {
   color: var(--green);
 }
 
-.pill.fail,
-.pill.contract {
+.pill.fail {
   background: var(--red-bg);
   color: var(--red);
 }
@@ -384,20 +361,16 @@ code {
   color: var(--amber);
 }
 
+.pill.contract {
+  background: #e5e7eb;
+  color: #374151;
+}
+
 .pill.pending {
   background: #f0e2ea;
   color: #8a5872;
 }
 
-.close-button {
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.7);
-  color: var(--muted);
-  border-radius: 999px;
-  padding: 4px 10px;
-  font-size: 0.8rem;
-  font-weight: 700;
-}
 
 .detail-column h2 {
   font-size: clamp(1.35rem, 2.3vw, 2rem);
@@ -452,10 +425,93 @@ code {
   overflow-wrap: anywhere;
 }
 
-.waiting {
+
+.progress-snake {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0 10px;
+}
+
+.progress-row {
+  display: grid;
+  gap: 4px;
+}
+
+.progress-segment {
+  position: relative;
+  height: 14px;
+  border-radius: 5px;
+  background: rgba(160, 45, 91, 0.12);
+  transition: background 180ms ease;
+}
+
+.progress-segment.pass {
+  background: #22c55e;
+}
+
+.progress-segment.fail {
+  background: #ef4444;
+}
+
+.progress-segment.timeout {
+  background: #f59e0b;
+}
+
+.progress-segment.contract {
+  background: #4b5563;
+}
+
+.progress-segment.head {
+  overflow: visible;
+}
+
+.progress-head {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.35));
+  pointer-events: none;
+}
+
+.progress-head.flipped {
+  transform: translate(-50%, -50%) rotate(180deg);
+}
+
+.progress-head svg,
+.progress-head-fallback {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.progress-head-fallback {
+  border-radius: 50%;
+}
+
+.run-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 8px 0 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.now-checking {
   color: var(--muted);
   font-size: 0.9rem;
-  margin-top: 12px;
+  font-weight: 700;
+}
+
+.now-checking strong {
+  color: var(--ink);
 }
 
 .tiles-section {
@@ -520,8 +576,7 @@ code {
   border-color: rgba(21, 128, 61, 0.26);
 }
 
-.tile.fail,
-.tile.contract {
+.tile.fail {
   background: var(--red-bg);
   border-color: rgba(185, 28, 28, 0.24);
 }
@@ -529,6 +584,11 @@ code {
 .tile.timeout {
   background: var(--amber-bg);
   border-color: rgba(180, 83, 9, 0.25);
+}
+
+.tile.contract {
+  background: #e5e7eb;
+  border-color: rgba(55, 65, 81, 0.24);
 }
 
 .tile.pending {
@@ -557,13 +617,16 @@ code {
   color: var(--green);
 }
 
-.tile.fail .tile-meta,
-.tile.contract .tile-meta {
+.tile.fail .tile-meta {
   color: var(--red);
 }
 
 .tile.timeout .tile-meta {
   color: var(--amber);
+}
+
+.tile.contract .tile-meta {
+  color: #374151;
 }
 
 .gh-note {
@@ -613,10 +676,6 @@ code {
 @media (max-width: 880px) {
   .featured {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .board-svg {
-    max-height: 520px;
   }
 
   .facts {
