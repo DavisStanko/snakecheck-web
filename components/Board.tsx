@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 
+import { OPPONENT_COLORS, YOU_FALLBACK_COLOR, validColor } from "@/lib/colors";
 import { useSvgAsset } from "@/lib/customizationAssets";
 import type {
   Board as BoardState,
@@ -14,14 +15,8 @@ import type {
 const CELL = 40;
 const GAP = 4;
 const PAD = 10;
-const OPPONENT_COLORS = ["#ef4444", "#f59e0b", "#06b6d4", "#8b5cf6", "#ec4899", "#64748b"];
-
 function pointKey(point: Point) {
   return `${point.x},${point.y}`;
-}
-
-function validColor(color: string | undefined): color is string {
-  return Boolean(color && /^#[0-9a-fA-F]{6}$/.test(color));
 }
 
 function headTransform(body: Point[]) {
@@ -65,14 +60,10 @@ function SnakeSprite({
   cellX: (x: number) => number;
   cellY: (y: number) => number;
 }) {
-  const custom = snake.customizations ?? {};
-  const color = validColor(custom.color)
-    ? custom.color
-    : isYou && validColor(snakeInfo?.color)
-      ? snakeInfo.color
-      : fallbackColor;
-  const headName = custom.head || (isYou ? snakeInfo?.head : undefined) || "default";
-  const tailName = custom.tail || (isYou ? snakeInfo?.tail : undefined) || "default";
+  const color =
+    isYou && validColor(snakeInfo?.color) ? snakeInfo.color : fallbackColor;
+  const headName = isYou && snakeInfo ? snakeInfo.head || "default" : "default";
+  const tailName = isYou && snakeInfo ? snakeInfo.tail || "default" : "default";
   const headAsset = useSvgAsset("head", headName);
   const tailAsset = useSvgAsset("tail", tailName);
 
@@ -166,12 +157,15 @@ export default function Board({
   let opponentIndex = 0;
   const fallbackColors = new Map<string, string>();
   for (const snake of snakes) {
+    const fixtureColor = validColor(snake.customizations?.color)
+      ? snake.customizations.color
+      : null;
     if (snake.id === youId) {
-      fallbackColors.set(snake.id, snakeInfo?.color ?? "#22c55e");
+      fallbackColors.set(snake.id, fixtureColor ?? YOU_FALLBACK_COLOR);
     } else {
       fallbackColors.set(
         snake.id,
-        OPPONENT_COLORS[opponentIndex % OPPONENT_COLORS.length],
+        fixtureColor ?? OPPONENT_COLORS[opponentIndex % OPPONENT_COLORS.length],
       );
       opponentIndex += 1;
     }
@@ -270,6 +264,30 @@ export default function Board({
           filter={`url(#${markerId}-shadow)`}
         />
       ))}
+
+      {youHead ? (
+        <g pointerEvents="none">
+          <rect
+            x={cellX(youHead.x) + CELL - 27}
+            y={cellY(youHead.y) + 2}
+            width={25}
+            height={11}
+            rx={3}
+            fill="rgba(15, 23, 42, 0.8)"
+          />
+          <text
+            x={cellX(youHead.x) + CELL - 14.5}
+            y={cellY(youHead.y) + 10}
+            textAnchor="middle"
+            fill="#fff"
+            fontSize={6.5}
+            fontWeight={800}
+            letterSpacing={0.4}
+          >
+            YOU
+          </text>
+        </g>
+      ) : null}
 
       {targetOnBoard && youHead ? (
         <g>

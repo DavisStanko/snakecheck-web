@@ -169,13 +169,6 @@ code {
   gap: 4px;
 }
 
-.demo-caption {
-  color: var(--muted);
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  padding-left: 2px;
-}
 
 .demo-button {
   display: flex;
@@ -241,7 +234,7 @@ code {
   color: var(--amber);
 }
 
-.stat.error {
+.stat.errors {
   color: #374151;
 }
 
@@ -428,6 +421,24 @@ code {
   margin-top: 7px;
 }
 
+.you-legend {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 700;
+  margin-top: 10px;
+}
+
+.you-swatch {
+  width: 15px;
+  height: 15px;
+  border-radius: 5px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 1px rgba(61, 36, 48, 0.2);
+}
+
 .note {
   color: var(--muted);
   line-height: 1.55;
@@ -536,22 +547,12 @@ code {
 .run-status-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 16px;
   flex-wrap: wrap;
   padding: 8px 0 14px;
   margin-bottom: 14px;
   border-bottom: 1px dashed var(--line);
-}
-
-.now-checking {
-  color: var(--muted);
-  font-size: 0.9rem;
-  font-weight: 700;
-}
-
-.now-checking strong {
-  color: var(--ink);
 }
 
 .tiles-section {

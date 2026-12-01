@@ -16,7 +16,7 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
-  title: "snakecheck web demo",
+  title: "snakecheck",
   description:
     "Check a Battlesnake for common bugs with a live board and the same scenarios as the snakecheck CLI.",
 };
