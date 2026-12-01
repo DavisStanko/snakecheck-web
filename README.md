@@ -2,6 +2,10 @@
 
 **Watch the snakecheck scenarios run against any Battlesnake, live on a real board.**
 
+<p align="center">
+  <img src="demo.jpg" alt="snakecheck web demo screenshot" />
+</p>
+
 This is the public web demo for [snakecheck](https://github.com/DavisStanko/snakecheck), a command-line tool that sends fixed tactical positions to a Battlesnake's `/move` endpoint and grades the replies. Enter a snake URL and the page runs the full suite in scenario order, one check at a time, showing each board, the played move, latency, and the verdict as results arrive.
 
 The page uses the same scenario JSON and grading code as the CLI because the CLI is checked out as a git submodule at `snakecheck/`. The Next.js app serves the page; the API routes are Python serverless functions in `api/`. Run results live in page state only: there is no database or account system.
