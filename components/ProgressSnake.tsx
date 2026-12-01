@@ -54,7 +54,11 @@ export default function ProgressSnake({
     return () => observer.disconnect();
   }, [ids.length]);
 
-  const headIndex = ids.length ? Math.min(checked, ids.length - 1) : -1;
+  const snakeActive = checked < ids.length;
+  const headIndex = snakeActive ? checked : -1;
+  const bodyIndices = snakeActive
+    ? [checked - 1, checked - 2].filter((index) => index >= 0)
+    : [];
   const rows: Segment[][] = [];
   for (let start = 0; start < ids.length; start += columns) {
     const row = ids.slice(start, start + columns).map((id, offset) => ({
@@ -75,14 +79,21 @@ export default function ProgressSnake({
         >
           {row.map((segment) => {
             const isHead = segment.index === headIndex;
+            const isBody = bodyIndices.includes(segment.index);
             const flipped = rowIndex % 2 === 1;
             return (
               <span
                 key={segment.id}
                 className={`progress-segment ${segmentClass(results[segment.id])} ${
                   isHead ? "head" : ""
-                }`}
+                } ${isBody ? "body" : ""}`}
               >
+                {isBody ? (
+                  <span
+                    className="progress-body"
+                    style={{ background: headColor }}
+                  />
+                ) : null}
                 {isHead ? (
                   <span
                     className={`progress-head ${flipped ? "flipped" : ""}`}
