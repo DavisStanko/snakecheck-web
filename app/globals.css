@@ -659,30 +659,10 @@ code {
   overflow-wrap: anywhere;
 }
 
-.tile-meta {
-  align-self: flex-end;
-  color: var(--muted);
-  font-size: 0.72rem;
-  font-weight: 700;
-  margin-top: auto;
-  text-align: right;
-}
 
-.tile.pass .tile-meta {
-  color: var(--green);
-}
 
-.tile.fail .tile-meta {
-  color: var(--red);
-}
 
-.tile.timeout .tile-meta {
-  color: var(--amber);
-}
 
-.tile.contract .tile-meta {
-  color: #374151;
-}
 
 .gh-note {
   position: fixed;

@@ -444,7 +444,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
               </span>
             ) : null}
             {runStatus === "done" ? (
-              <span className="tiles-note">failures, then timeouts, then errors, then passes</span>
+              <span className="tiles-note">sorted by result</span>
             ) : null}
           </div>
         </div>
@@ -464,9 +464,6 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
                 title={scenario?.name ?? id}
               >
                 <span className="tile-name">{shortName(scenario?.name ?? id)}</span>
-                <span className="tile-meta">
-                  {result ? `${Math.round(result.latencyMs)} ms` : "queued"}
-                </span>
               </button>
             );
           })}
