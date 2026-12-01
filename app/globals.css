@@ -660,10 +660,12 @@ code {
 }
 
 .tile-meta {
+  align-self: flex-end;
   color: var(--muted);
   font-size: 0.72rem;
   font-weight: 700;
   margin-top: auto;
+  text-align: right;
 }
 
 .tile.pass .tile-meta {
