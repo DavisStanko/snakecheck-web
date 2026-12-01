@@ -634,6 +634,46 @@ code {
 
 
 
+.scroll-results {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+  border: 0;
+  border-radius: 999px;
+  background: #8e2d5b;
+  color: #fff;
+  padding: 10px 16px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  box-shadow: 0 10px 24px rgba(77, 24, 50, 0.3);
+  cursor: pointer;
+}
+
+.scroll-results:hover {
+  filter: brightness(1.07);
+}
+
+.scroll-results-arrow {
+  width: 16px;
+  height: 16px;
+  animation: scroll-nudge 1.4s ease-in-out infinite;
+}
+
+@keyframes scroll-nudge {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(3px);
+  }
+}
+
 .gh-note {
   position: fixed;
   right: 22px;

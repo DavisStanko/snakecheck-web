@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
 import Board from "@/components/Board";
@@ -94,14 +94,26 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const resultsRef = useRef<Record<string, CheckResult>>({});
+  const resultsCardRef = useRef<HTMLElement | null>(null);
   const selectedRef = useRef<string | null>(null);
   const runTokenRef = useRef(0);
+  const [resultsBelow, setResultsBelow] = useState(false);
 
   const scenarioById = useMemo(
     () => new Map(scenarios.map((scenario) => [scenario.id, scenario])),
     [scenarios],
   );
   const allIds = useMemo(() => scenarios.map((scenario) => scenario.id), [scenarios]);
+
+  useEffect(() => {
+    const element = resultsCardRef.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setResultsBelow(!entry.isIntersecting && entry.boundingClientRect.top > 0);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   const displayOrder = order.length ? order : allIds;
   const total = order.length || allIds.length;
@@ -125,6 +137,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
       ? results[featuredId]
       : undefined;
   const running = runStatus === "running";
+  const hasRun = runStatus !== "idle" || checked > 0;
 
   const fetchCheck = async (
     scenarioId: string,
@@ -400,7 +413,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
         </section>
       ) : null}
 
-      <section className="tiles-section" aria-label="Scenario results">
+      <section className="tiles-section" aria-label="Scenario results" ref={resultsCardRef}>
         <div className="tiles-head">
           <h2>{runStatus === "done" ? "Results" : "Scenarios"}</h2>
           <div className="tiles-head-side">
@@ -447,6 +460,28 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
           </svg>
         </span>
       </a>
+
+      {hasRun && resultsBelow ? (
+        <button
+          type="button"
+          className="scroll-results"
+          onClick={() =>
+            resultsCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+          }
+        >
+          <span>scroll down for results</span>
+          <svg className="scroll-results-arrow" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M8 2v11m0 0 4-4m-4 4-4-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+      ) : null}
     </div>
   );
 }
