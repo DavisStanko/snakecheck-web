@@ -8,7 +8,6 @@ import ProgressSnake from "@/components/ProgressSnake";
 import {
   CLI_URL,
   DEMO_SNAKE_AUTHOR,
-  DEMO_SNAKE_HREF,
   DEMO_SNAKE_NAME,
   DEMO_SNAKE_URL,
 } from "@/lib/demo";
@@ -115,7 +114,6 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
   const [snakeUrl, setSnakeUrl] = useState("");
   const [runStatus, setRunStatus] = useState<RunStatus>("idle");
   const [snakeInfo, setSnakeInfo] = useState<SnakeInfo | null>(null);
-  const [isDemoRun, setIsDemoRun] = useState(false);
   const [infoWarning, setInfoWarning] = useState("");
   const [localPanel, setLocalPanel] = useState(false);
   const [results, setResults] = useState<Record<string, CheckResult>>({});
@@ -186,13 +184,12 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
     };
   };
 
-  const startRun = async (url: string, demoRun = false) => {
+  const startRun = async (url: string) => {
     const trimmed = url.trim();
     if (!trimmed || running || !allIds.length) return;
 
     const token = runTokenRef.current + 1;
     runTokenRef.current = token;
-    setIsDemoRun(demoRun);
     resultsRef.current = {};
     setRunStatus("running");
     setLocalPanel(false);
@@ -261,12 +258,12 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
 
   const submitRun = (event: FormEvent) => {
     event.preventDefault();
-    void startRun(snakeUrl, false);
+    void startRun(snakeUrl);
   };
 
   const startDemo = () => {
     setSnakeUrl(DEMO_SNAKE_URL);
-    void startRun(DEMO_SNAKE_URL, true);
+    void startRun(DEMO_SNAKE_URL);
   };
 
   const selectScenario = (id: string) => {
@@ -325,23 +322,25 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
           </div>
         </form>
 
-        {snakeInfo ? (
-          <div className="snake-strip">
-            <span
-              className="swatch"
-              style={{ background: snakeInfo.color }}
-              aria-hidden="true"
-            />
-            <span className="snake-name">{snakeInfo.name}</span>
-            {snakeInfo.author ? (
-              <span className="snake-author">by {snakeInfo.author}</span>
-            ) : null}
-            <span className="snake-customization">
-              head {snakeInfo.head} · tail {snakeInfo.tail}
-            </span>
-          </div>
-        ) : null}
         {infoWarning ? <p className="warning">{infoWarning}</p> : null}
+      </section>
+
+      <section className="progress-card" aria-label="Run progress">
+        <ProgressSnake
+          ids={allIds}
+          results={results}
+          checked={checked}
+          snakeInfo={snakeInfo}
+        />
+        <div className="run-status-row">
+          <div className="counter" aria-live="polite">
+            <span className="stat pass">passed {passed}</span>
+            <span className="stat fail">failed {failed}</span>
+            <span className="stat timeout">timed out {timedOut}</span>
+            <span className="stat errors">errors {errors}</span>
+            <span className="stat total">total {total}</span>
+          </div>
+        </div>
       </section>
 
       {localPanel ? (
@@ -417,34 +416,13 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
       ) : null}
 
       <section className="tiles-section" aria-label="Scenario results">
-        <ProgressSnake
-          ids={allIds}
-          results={results}
-          checked={checked}
-          snakeInfo={snakeInfo}
-        />
-        <div className="run-status-row">
-          <div className="counter" aria-live="polite">
-            <span className="stat pass">passed {passed}</span>
-            <span className="stat fail">failed {failed}</span>
-            <span className="stat timeout">timed out {timedOut}</span>
-            <span className="stat errors">errors {errors}</span>
-            <span className="stat total">total {total}</span>
-          </div>
-        </div>
         <div className="tiles-head">
           <h2>{runStatus === "done" ? "Results" : "Scenarios"}</h2>
           <div className="tiles-head-side">
-            {isDemoRun && (running || runStatus === "done") ? (
-              <span className="demo-checking">
-                checking{" "}
-                <a href={DEMO_SNAKE_HREF} target="_blank" rel="noreferrer">
-                  {DEMO_SNAKE_NAME}
-                </a>
-              </span>
-            ) : null}
             {runStatus === "done" ? (
-              <span className="tiles-note">sorted by result</span>
+              <span className="tiles-note">
+                failures, then timeouts, then errors, then passes
+              </span>
             ) : null}
           </div>
         </div>
