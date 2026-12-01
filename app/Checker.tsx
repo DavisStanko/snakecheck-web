@@ -386,7 +386,8 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
             ) : null}
             <h2>{shortName(featuredScenario.name)}</h2>
             <div className="detail-meta">
-              {featuredScenario.mode} · turn {featuredScenario.turn}
+              {featuredScenario.mode}
+              {featuredScenario.turn > 0 ? ` · turn ${featuredScenario.turn}` : ""}
             </div>
             <p className="note">
               {featuredScenario.note || "No note for this scenario."}
