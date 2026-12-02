@@ -661,6 +661,13 @@ code {
   }
 }
 
+.run-footnote {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  margin-top: 18px;
+}
+
 .gh-note {
   position: fixed;
   right: 22px;

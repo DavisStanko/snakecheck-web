@@ -18,9 +18,9 @@ The web version cannot reach a visitor's local or private snake. For that, use t
 
 - `POST /api/snake-info` validates the snake URL, calls `GET` on the snake, and returns its display info.
 - `POST /api/check` validates the URL, loads one scenario from the submodule, POSTs the completed scenario payload to `<snakeUrl>/move`, measures latency, and returns the board, expectation, played move, latency, and verdict.
-- URL validation resolves every address and rejects private, loopback, link-local, reserved, and cloud metadata ranges before any outbound request. Redirects are not followed. Requests time out after 5 seconds and response bodies are capped at 64 KB.
+- URL validation resolves every address and rejects private, loopback, link-local, reserved, and cloud metadata ranges before any outbound request. Redirects are not followed. Snake-info requests time out after 5 seconds; checks are given up on at 500 ms. Response bodies are capped at 64 KB.
 - Checks run sequentially in scenario order: each request goes out only after the previous result has rendered.
-- Head and tail SVGs are vendored under `public/customizations`. A scheduled workflow refreshes the known assets, and unknown names fall back to the official Battlesnake media host.
+- Head and tail SVGs are vendored under `public/customizations`. A scheduled workflow refreshes them, and names it has not mirrored yet render as the default asset.
 
 ## License
 

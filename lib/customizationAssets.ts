@@ -28,11 +28,6 @@ async function loadNamedAsset(
   );
   if (local) return local;
 
-  const remote = await fetchAsset(
-    `https://media.battlesnake.com/snakes/${kind}s/${encoded}.svg`,
-  ).catch(() => null);
-  if (remote) return remote;
-
   if (name !== "default") {
     return loadNamedAsset(kind, "default");
   }
