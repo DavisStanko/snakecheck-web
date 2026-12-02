@@ -8,17 +8,17 @@ grader from the pinned snakecheck submodule.
 from __future__ import annotations
 
 import glob
+import http.client
 import importlib.util
 import ipaddress
 import json
 import os
 import re
 import socket
+import ssl
 import threading
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from dataclasses import dataclass
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -40,14 +40,6 @@ class Rejected(Exception):
         self.status_code = status_code
         self.outcome = outcome
         self.message = message
-
-
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
-_open_url = urllib.request.build_opener(_NoRedirect)
 
 _snakecheck = None
 _snakecheck_lock = threading.Lock()
@@ -192,17 +184,119 @@ def validate_snake_url(value):
     )
 
 
+def _make_connection(target, address, timeout):
+    scheme = urllib.parse.urlsplit(target.base_url).scheme.lower()
+    if scheme == "https":
+        connection = http.client.HTTPSConnection(
+            target.host, target.port, timeout=timeout
+        )
+    else:
+        connection = http.client.HTTPConnection(
+            target.host, target.port, timeout=timeout
+        )
+
+    def create_connection(_address, timeout=None, source_address=None):
+        return socket.create_connection(
+            (address, target.port), timeout, source_address
+        )
+
+    # http.client still uses self.host for the Host header and for TLS SNI and
+    # certificate verification, but the socket now connects to the validated IP.
+    connection._create_connection = create_connection
+    return connection
+
+
 def _request(target, method, payload=None):
     data = None
-    headers = {"Accept": "application/json", "User-Agent": "snakecheck-web/1.0"}
+    parsed = urllib.parse.urlsplit(target.base_url)
+    scheme = parsed.scheme.lower()
+    path = parsed.path or "/"
+    if method == "POST":
+        path = path.rstrip("/") + "/move"
+    request_target = path + (("?" + parsed.query) if parsed.query else "")
+
+    headers = {
+        "Accept": "application/json",
+        "User-Agent": "snakecheck-web/1.0",
+        "Connection": "close",
+    }
     if payload is not None:
         data = json.dumps(payload).encode("utf-8")
         headers["Content-Type"] = "application/json"
-    url = target.base_url if method == "GET" else target.base_url + "/move"
-    request = urllib.request.Request(url, data=data, headers=headers, method=method)
+
+    default_port = 443 if scheme == "https" else 80
+    host_header = target.host
+    if ":" in host_header and not host_header.startswith("["):
+        host_header = f"[{host_header}]"
+    if target.port != default_port:
+        host_header = f"{host_header}:{target.port}"
+    headers["Host"] = host_header
+
     started = time.perf_counter()
-    try:
-        with _open_url.open(request, timeout=HTTP_TIMEOUT_SEC) as response:
+    deadline = started + HTTP_TIMEOUT_SEC
+    last_error = None
+    last_was_timeout = False
+
+    for address in target.addresses:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            last_was_timeout = True
+            break
+
+        connection = None
+        try:
+            connection = _make_connection(target, address, remaining)
+            connection.connect()
+        except (TimeoutError, socket.timeout) as exc:
+            last_error = exc
+            last_was_timeout = True
+            if connection is not None:
+                connection.close()
+            continue
+        except (ssl.SSLError, OSError, http.client.HTTPException) as exc:
+            last_error = exc
+            last_was_timeout = False
+            if connection is not None:
+                connection.close()
+            continue
+        except Exception as exc:  # noqa: BLE001
+            last_error = exc
+            last_was_timeout = False
+            if connection is not None:
+                connection.close()
+            continue
+
+        try:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError
+            if connection.sock is not None:
+                connection.sock.settimeout(max(0.001, remaining))
+            connection.request(method, request_target, body=data, headers=headers)
+            response = connection.getresponse()
+            status = response.status
+            elapsed_ms = (time.perf_counter() - started) * 1000.0
+
+            if 300 <= status < 400:
+                return {
+                    "error": "http",
+                    "status": status,
+                    "reason": f"redirect not followed (HTTP {status})",
+                    "elapsed_ms": elapsed_ms,
+                }
+            if status >= 400:
+                return {
+                    "error": "http",
+                    "status": status,
+                    "reason": f"HTTP {status}",
+                    "elapsed_ms": elapsed_ms,
+                }
+
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError
+            if connection.sock is not None:
+                connection.sock.settimeout(max(0.001, remaining))
             body = response.read(MAX_BODY_BYTES + 1)
             elapsed_ms = (time.perf_counter() - started) * 1000.0
             if len(body) > MAX_BODY_BYTES:
@@ -212,36 +306,43 @@ def _request(target, method, payload=None):
                     "elapsed_ms": elapsed_ms,
                 }
             return {
-                "status": response.status,
+                "status": status,
                 "body": body,
                 "elapsed_ms": elapsed_ms,
             }
-    except urllib.error.HTTPError as exc:
-        elapsed_ms = (time.perf_counter() - started) * 1000.0
-        if 300 <= exc.code < 400:
-            reason = f"redirect not followed (HTTP {exc.code})"
-        else:
-            reason = f"HTTP {exc.code}"
-        return {"error": "http", "status": exc.code, "reason": reason, "elapsed_ms": elapsed_ms}
-    except urllib.error.URLError as exc:
-        elapsed_ms = (time.perf_counter() - started) * 1000.0
-        reason = exc.reason
-        if isinstance(reason, (TimeoutError, socket.timeout)):
-            text = f"request timed out after {HTTP_TIMEOUT_SEC:.0f}s"
-        else:
-            text = f"connection error: {reason}"
-        return {"error": "connection", "reason": text, "elapsed_ms": elapsed_ms}
-    except (TimeoutError, socket.timeout):
-        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        except (TimeoutError, socket.timeout):
+            return {
+                "error": "timeout",
+                "reason": f"request timed out after {HTTP_TIMEOUT_SEC:.0f}s",
+                "elapsed_ms": (time.perf_counter() - started) * 1000.0,
+            }
+        except (ssl.SSLError, OSError, http.client.HTTPException) as exc:
+            return {
+                "error": "connection",
+                "reason": f"connection error: {exc}",
+                "elapsed_ms": (time.perf_counter() - started) * 1000.0,
+            }
+        except Exception as exc:  # noqa: BLE001 - a broken snake must not crash the route
+            return {
+                "error": "request",
+                "reason": f"request failed: {exc}",
+                "elapsed_ms": (time.perf_counter() - started) * 1000.0,
+            }
+        finally:
+            connection.close()
+
+    elapsed_ms = (time.perf_counter() - started) * 1000.0
+    if last_was_timeout:
         return {
             "error": "timeout",
             "reason": f"request timed out after {HTTP_TIMEOUT_SEC:.0f}s",
             "elapsed_ms": elapsed_ms,
         }
-    except Exception as exc:  # noqa: BLE001 - a broken snake must not crash the route
-        elapsed_ms = (time.perf_counter() - started) * 1000.0
-        return {"error": "request", "reason": f"request failed: {exc}", "elapsed_ms": elapsed_ms}
-
+    return {
+        "error": "connection",
+        "reason": f"connection error: {last_error}",
+        "elapsed_ms": elapsed_ms,
+    }
 
 def _derived_name(base_url, info):
     if isinstance(info.get("name"), str) and info["name"].strip():
@@ -273,10 +374,13 @@ def _snake_info(base_url, info, warning=""):
 
 
 def _client_ip(handler):
-    forwarded = handler.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",", 1)[0].strip()
-    return handler.headers.get("x-real-ip") or handler.client_address[0]
+    platform_forwarded = handler.headers.get("x-vercel-forwarded-for")
+    if platform_forwarded:
+        return platform_forwarded.split(",", 1)[0].strip()
+    real_ip = handler.headers.get("x-real-ip")
+    if real_ip:
+        return real_ip.strip()
+    return handler.client_address[0]
 
 
 def _rate_limit(ip):
@@ -296,10 +400,11 @@ def _rate_limit(ip):
         state["last"] = now
 
 
-def process_snake_info(body):
+def process_snake_info(body, client_ip=None):
     if not isinstance(body, dict):
         raise Rejected(400, "invalid_request", "Expected a JSON object.")
     target = validate_snake_url(body.get("snakeUrl"))
+    _rate_limit(client_ip or _client_ip_from_body_hint(body))
     response = _request(target, "GET")
     if "error" in response:
         raise Rejected(502, "snake_error", response["reason"])
@@ -320,7 +425,7 @@ def process_snake_info(body):
     }
 
 
-def process_check(body):
+def process_check(body, client_ip=None):
     if not isinstance(body, dict):
         raise Rejected(400, "invalid_request", "Expected a JSON object.")
     target = validate_snake_url(body.get("snakeUrl"))
@@ -330,7 +435,7 @@ def process_check(body):
     scenario = load_scenarios().get(scenario_id)
     if scenario is None:
         raise Rejected(404, "unknown_scenario", f"Unknown scenario: {scenario_id}")
-    _rate_limit(_client_ip_from_body_hint(body))
+    _rate_limit(client_ip or _client_ip_from_body_hint(body))
 
     core = _load_snakecheck()
     payload = scenario["payload"]
@@ -381,17 +486,11 @@ def _client_ip_from_body_hint(body):
 def process_snake_info_for_ip(body, ip):
     # The public functions use the request headers; this helper lets the local
     # development server pass its socket address through the same code path.
-    if isinstance(body, dict):
-        body = dict(body)
-        body["_clientIp"] = ip
-    return process_snake_info(body)
+    return process_snake_info(body, ip)
 
 
 def process_check_for_ip(body, ip):
-    if isinstance(body, dict):
-        body = dict(body)
-        body["_clientIp"] = ip
-    return process_check(body)
+    return process_check(body, ip)
 
 
 def read_json(handler):
@@ -446,7 +545,7 @@ def run_handler(handler, processor, use_ip=False):
 
 
 def handle_snake_info(handler):
-    run_handler(handler, process_snake_info, use_ip=False)
+    run_handler(handler, process_snake_info_for_ip, use_ip=True)
 
 
 def handle_check(handler):
