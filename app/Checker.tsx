@@ -482,6 +482,10 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
           </svg>
         </button>
       ) : null}
+
+      <footer className="page-footer">
+        © {new Date().getFullYear()} Davis Stanko
+      </footer>
     </div>
   );
 }

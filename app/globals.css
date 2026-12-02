@@ -662,6 +662,13 @@ code {
 }
 
 
+.page-footer {
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-align: center;
+  margin-top: 28px;
+}
+
 .gh-note {
   position: fixed;
   right: 22px;
