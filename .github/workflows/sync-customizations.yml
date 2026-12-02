@@ -1,0 +1,40 @@
+name: Sync Battlesnake customizations
+
+on:
+  schedule:
+    - cron: "30 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-battlesnake-customizations
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Sync customization SVGs
+        run: node scripts/sync-customizations.mjs
+
+      - name: Commit and push updates
+        run: |
+          if git diff --quiet -- public/customizations; then
+            echo "customizations are already up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/customizations
+          git commit -m "chore: sync Battlesnake customizations"
+          git push origin HEAD:main

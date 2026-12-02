@@ -8,10 +8,8 @@ export type LoadedAsset = { key: string; asset: SvgAsset | null };
 
 const assetCache = new Map<string, Promise<SvgAsset | null>>();
 
-async function fetchAsset(kind: AssetKind, name: string): Promise<SvgAsset | null> {
-  const response = await fetch(
-    `/customizations/${kind}s/${encodeURIComponent(name)}.svg`,
-  );
+async function fetchAsset(url: string): Promise<SvgAsset | null> {
+  const response = await fetch(url);
   if (!response.ok) return null;
   const text = await response.text();
   const document = new DOMParser().parseFromString(text, "image/svg+xml");
@@ -20,19 +18,33 @@ async function fetchAsset(kind: AssetKind, name: string): Promise<SvgAsset | nul
   return { inner: root.innerHTML };
 }
 
+async function loadNamedAsset(
+  kind: AssetKind,
+  name: string,
+): Promise<SvgAsset | null> {
+  const encoded = encodeURIComponent(name);
+  const local = await fetchAsset(`/customizations/${kind}s/${encoded}.svg`).catch(
+    () => null,
+  );
+  if (local) return local;
+
+  const remote = await fetchAsset(
+    `https://media.battlesnake.com/snakes/${kind}s/${encoded}.svg`,
+  ).catch(() => null);
+  if (remote) return remote;
+
+  if (name !== "default") {
+    return loadNamedAsset(kind, "default");
+  }
+  return null;
+}
+
 export function loadAsset(kind: AssetKind, name: string): Promise<SvgAsset | null> {
   const key = `${kind}:${name}`;
   const cached = assetCache.get(key);
   if (cached) return cached;
 
-  const promise = (async () => {
-    const requested = await fetchAsset(kind, name).catch(() => null);
-    if (requested) return requested;
-    if (name !== "default") {
-      return fetchAsset(kind, "default").catch(() => null);
-    }
-    return null;
-  })();
+  const promise = loadNamedAsset(kind, name);
 
   assetCache.set(key, promise);
   return promise;
