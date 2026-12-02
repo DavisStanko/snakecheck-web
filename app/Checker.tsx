@@ -446,11 +446,6 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
         </div>
       </section>
 
-      <p className="run-footnote">
-        Checks are given up on at 500 ms; the initial snake-info call gets up to 5
-        seconds.
-      </p>
-
       <a
         className="gh-note"
         href={CLI_URL}
