@@ -4,12 +4,16 @@ import path from "node:path";
 import type { Scenario } from "./types";
 
 const scenarioDir = path.join(process.cwd(), "snakecheck", "scenarios");
+const scenarioFileCollator = new Intl.Collator("en", {
+  numeric: true,
+  sensitivity: "base",
+});
 
 export function loadScenarios(): Scenario[] {
   const files = fs
     .readdirSync(scenarioDir)
     .filter((file) => file.endsWith(".json"))
-    .sort();
+    .sort((a, b) => scenarioFileCollator.compare(a, b));
 
   return files.map((file) => {
     const raw = JSON.parse(
