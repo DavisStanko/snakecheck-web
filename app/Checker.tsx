@@ -4,8 +4,10 @@ import { useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
 import Board from "@/components/Board";
+import ProgressSnake from "@/components/ProgressSnake";
 import {
   CLI_URL,
+  DEMO_SNAKE_AUTHOR,
   DEMO_SNAKE_HREF,
   DEMO_SNAKE_NAME,
   DEMO_SNAKE_URL,
@@ -20,9 +22,9 @@ import type {
 
 const RANK: Record<Verdict, number> = {
   fail: 0,
-  contract: 0,
   timeout: 1,
-  pass: 2,
+  contract: 2,
+  pass: 3,
 };
 
 type RunStatus = "idle" | "running" | "done";
@@ -105,7 +107,7 @@ function acceptedLabel(expect: Expectation | undefined) {
 }
 
 function verdictLabel(verdict: Verdict) {
-  if (verdict === "contract") return "contract failure";
+  if (verdict === "contract") return "error";
   return verdict;
 }
 
@@ -117,10 +119,11 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
   const [localPanel, setLocalPanel] = useState(false);
   const [results, setResults] = useState<Record<string, CheckResult>>({});
   const [order, setOrder] = useState<string[]>([]);
-  const [focusId, setFocusId] = useState<string | null>(null);
+  const [currentScenarioId, setCurrentScenarioId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const resultsRef = useRef<Record<string, CheckResult>>({});
+  const selectedRef = useRef<string | null>(null);
   const runTokenRef = useRef(0);
 
   const scenarioById = useMemo(
@@ -137,12 +140,20 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
     (result) => result.verdict === "timeout",
   ).length;
   const failed = Object.values(results).filter(
-    (result) => result.verdict === "fail" || result.verdict === "contract",
+    (result) => result.verdict === "fail",
+  ).length;
+  const errors = Object.values(results).filter(
+    (result) => result.verdict === "contract",
   ).length;
 
-  const featuredId = selectedId ?? focusId ?? displayOrder[0] ?? null;
+  const featuredId = selectedId ?? allIds[0] ?? null;
   const featuredScenario = featuredId ? scenarioById.get(featuredId) : undefined;
-  const featuredResult = featuredId ? results[featuredId] : undefined;
+  const featuredResult = selectedId
+    ? results[selectedId]
+    : runStatus === "done" && featuredId
+      ? results[featuredId]
+      : undefined;
+  const currentScenario = currentScenarioId ? scenarioById.get(currentScenarioId) : undefined;
   const running = runStatus === "running";
 
   const fetchCheck = async (
@@ -189,7 +200,8 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
     setSnakeInfo(null);
     setResults({});
     setOrder(allIds);
-    setFocusId(allIds[0]);
+    setCurrentScenarioId(allIds[0]);
+    selectedRef.current = null;
     setSelectedId(null);
 
     const infoResponse = await postJson("/api/snake-info", { snakeUrl: trimmed });
@@ -204,7 +216,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
       setLocalPanel(true);
       setRunStatus("idle");
       setOrder([]);
-      setFocusId(null);
+      setCurrentScenarioId(null);
       return;
     } else {
       setSnakeInfo(fallbackInfo(trimmed));
@@ -217,7 +229,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
 
     for (const scenarioId of allIds) {
       if (runTokenRef.current !== token) return;
-      setFocusId(scenarioId);
+      setCurrentScenarioId(scenarioId);
       const result = await fetchCheck(scenarioId, trimmed);
       if (runTokenRef.current !== token) return;
       if ("abortLocal" in result) {
@@ -225,7 +237,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
         setLocalPanel(true);
         setRunStatus("idle");
         setOrder([]);
-        setFocusId(null);
+        setCurrentScenarioId(null);
         return;
       }
       resultsRef.current = {
@@ -243,7 +255,12 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
       return aRank - bRank;
     });
     setOrder(sorted);
-    setFocusId(sorted[0] ?? null);
+    if (!selectedRef.current) {
+      const fallback = sorted[0] ?? allIds[0] ?? null;
+      selectedRef.current = fallback;
+      setSelectedId(fallback);
+    }
+    setCurrentScenarioId(null);
     setRunStatus("done");
   };
 
@@ -257,9 +274,9 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
     void startRun(DEMO_SNAKE_URL);
   };
 
-  const toggleSelected = (id: string) => {
-    if (running) return;
-    setSelectedId((current) => (current === id ? null : id));
+  const selectScenario = (id: string) => {
+    selectedRef.current = id;
+    setSelectedId(id);
   };
 
   return (
@@ -294,29 +311,20 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
           </button>
         </form>
 
-        <div className="demo-row">
-          <button className="demo-button" type="button" onClick={startDemo} disabled={running}>
-            One-click demo run
-          </button>
-          <span className="demo-link">
-            demo snake:{" "}
-            <a href={DEMO_SNAKE_HREF} target="_blank" rel="noreferrer">
-              {DEMO_SNAKE_NAME}
-            </a>
-          </span>
-        </div>
+        <button className="demo-button" type="button" onClick={startDemo} disabled={running}>
+          Run demo snake:{" "}
+          <a
+            className="demo-name-link"
+            href={DEMO_SNAKE_HREF}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {DEMO_SNAKE_NAME}
+          </a>{" "}
+          by {DEMO_SNAKE_AUTHOR}
+        </button>
 
-        <div className="run-options">
-          <div className="suite-label">Full suite · {scenarios.length} scenarios</div>
-          <div className="counter" aria-live="polite">
-            <span>
-              checked <strong>{checked}</strong> of <strong>{total}</strong>
-            </span>
-            <span className="stat pass">passed {passed}</span>
-            <span className="stat fail">failed {failed}</span>
-            <span className="stat timeout">timed out {timedOut}</span>
-          </div>
-        </div>
 
         {snakeInfo ? (
           <div className="snake-strip">
@@ -369,24 +377,13 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
             />
           </div>
           <div className="detail-column">
-            <div className="detail-top">
-              <span
-                className={`pill ${
-                  featuredResult ? featuredResult.verdict : "pending"
-                }`}
-              >
-                {featuredResult ? verdictLabel(featuredResult.verdict) : "in focus"}
-              </span>
-              {selectedId ? (
-                <button
-                  type="button"
-                  className="close-button"
-                  onClick={() => toggleSelected(selectedId)}
-                >
-                  close
-                </button>
-              ) : null}
-            </div>
+            {featuredResult ? (
+              <div className="detail-top">
+                <span className={`pill ${featuredResult.verdict}`}>
+                  {verdictLabel(featuredResult.verdict)}
+                </span>
+              </div>
+            ) : null}
             <h2>{shortName(featuredScenario.name)}</h2>
             <div className="detail-meta">
               {featuredScenario.mode} · turn {featuredScenario.turn}
@@ -410,21 +407,48 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
                 </dd>
               </div>
             </dl>
-            {featuredResult?.reason ? (
-              <p className="reason">{featuredResult.reason}</p>
-            ) : null}
-            {!featuredResult && running ? (
-              <p className="waiting">Waiting for this scenario to finish...</p>
+            {featuredResult?.verdict === "contract" || featuredResult?.reason ? (
+              <p className="reason">
+                {featuredResult.reason || "no usable reply"}
+              </p>
             ) : null}
           </div>
         </section>
       ) : null}
 
       <section className="tiles-section" aria-label="Scenario results">
+        <ProgressSnake
+          ids={allIds}
+          results={results}
+          checked={checked}
+          snakeInfo={snakeInfo}
+        />
+        <div className="run-status-row">
+          <span className="now-checking">
+            {running && currentScenario ? (
+              <>
+                now checking: <strong>{shortName(currentScenario.name)}</strong>
+              </>
+            ) : runStatus === "done" ? (
+              "now checking: run complete"
+            ) : (
+              "now checking: —"
+            )}
+          </span>
+          <div className="counter" aria-live="polite">
+            <span>
+              checked <strong>{checked}</strong> of <strong>{total}</strong>
+            </span>
+            <span className="stat pass">passed {passed}</span>
+            <span className="stat fail">failed {failed}</span>
+            <span className="stat timeout">timed out {timedOut}</span>
+            <span className="stat error">errors {errors}</span>
+          </div>
+        </div>
         <div className="tiles-head">
           <h2>{runStatus === "done" ? "Results" : "Scenarios"}</h2>
           {runStatus === "done" ? (
-            <span className="tiles-note">failures first, then timeouts, then passes</span>
+            <span className="tiles-note">failures, then timeouts, then errors, then passes</span>
           ) : null}
         </div>
         <div className="tiles">
@@ -439,8 +463,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
                 className={`tile ${verdict ?? "pending"} ${
                   selectedId === id ? "selected" : ""
                 }`}
-                onClick={() => toggleSelected(id)}
-                disabled={running}
+                onClick={() => selectScenario(id)}
                 title={scenario?.name ?? id}
               >
                 <span className="tile-name">{shortName(scenario?.name ?? id)}</span>
