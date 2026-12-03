@@ -278,7 +278,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
     <div className="page-shell">
       <header className="hero">
         <div className="eyebrow">snakecheck</div>
-        <h1>Find the bugs before the arena does.</h1>
+        <h1>Find the bugs before matchmaking does.</h1>
         <p className="lede">
           Point snakecheck at any Battlesnake. It sends {scenarios.length} tactical
           positions to <code>/move</code> and shows the boards, replies, and
