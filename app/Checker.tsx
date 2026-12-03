@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 
 import Board from "@/components/Board";
 import ProgressSnake from "@/components/ProgressSnake";
+import { YOU_FALLBACK_COLOR, colorName, validColor } from "@/lib/colors";
 import {
   CLI_URL,
   DEMO_SNAKE_AUTHOR,
@@ -120,7 +121,6 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
   const [localPanel, setLocalPanel] = useState(false);
   const [results, setResults] = useState<Record<string, CheckResult>>({});
   const [order, setOrder] = useState<string[]>([]);
-  const [currentScenarioId, setCurrentScenarioId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const resultsRef = useRef<Record<string, CheckResult>>({});
@@ -154,7 +154,14 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
     : runStatus === "done" && featuredId
       ? results[featuredId]
       : undefined;
-  const currentScenario = currentScenarioId ? scenarioById.get(currentScenarioId) : undefined;
+  const featuredYou = featuredScenario?.board.snakes.find(
+    (snake) => snake.id === featuredScenario.you?.id,
+  );
+  const featuredYouColor = validColor(snakeInfo?.color)
+    ? snakeInfo.color
+    : validColor(featuredYou?.customizations?.color)
+      ? featuredYou.customizations.color
+      : YOU_FALLBACK_COLOR;
   const running = runStatus === "running";
 
   const fetchCheck = async (
@@ -202,7 +209,6 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
     setSnakeInfo(null);
     setResults({});
     setOrder(allIds);
-    setCurrentScenarioId(allIds[0]);
     selectedRef.current = null;
     setSelectedId(null);
 
@@ -218,7 +224,6 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
       setLocalPanel(true);
       setRunStatus("idle");
       setOrder([]);
-      setCurrentScenarioId(null);
       return;
     } else {
       setSnakeInfo(fallbackInfo(trimmed));
@@ -231,16 +236,14 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
 
     for (const scenarioId of allIds) {
       if (runTokenRef.current !== token) return;
-      setCurrentScenarioId(scenarioId);
-      const result = await fetchCheck(scenarioId, trimmed);
+        const result = await fetchCheck(scenarioId, trimmed);
       if (runTokenRef.current !== token) return;
       if ("abortLocal" in result) {
         runTokenRef.current += 1;
         setLocalPanel(true);
         setRunStatus("idle");
         setOrder([]);
-        setCurrentScenarioId(null);
-        return;
+          return;
       }
       resultsRef.current = {
         ...resultsRef.current,
@@ -262,7 +265,6 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
       selectedRef.current = fallback;
       setSelectedId(fallback);
     }
-    setCurrentScenarioId(null);
     setRunStatus("done");
   };
 
@@ -284,12 +286,12 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
   return (
     <div className="page-shell">
       <header className="hero">
-        <div className="eyebrow">snakecheck web demo</div>
+        <div className="eyebrow">snakecheck</div>
         <h1>Find the bugs before the arena does.</h1>
         <p className="lede">
           Point snakecheck at any Battlesnake. It sends the full set of tactical
           positions to <code>/move</code> and shows the boards, replies, and
-          verdicts live. The command-line tool runs the same checks locally.
+          verdicts live.
         </p>
       </header>
 
@@ -313,7 +315,6 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
               {running ? "Running..." : "Run checks"}
             </button>
             <div className="demo-control">
-              <span className="demo-caption">No snake of your own?</span>
               <button
                 className="demo-button"
                 type="button"
@@ -324,7 +325,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
                   <svg className="demo-play" viewBox="0 0 12 12" aria-hidden="true">
                     <path d="M2 1.5v9l8-4.5z" fill="currentColor" />
                   </svg>
-                  Run {DEMO_SNAKE_NAME}
+                  No snake? Run {DEMO_SNAKE_NAME}
                 </span>
                 <span className="demo-subtitle">
                   demo snake by {DEMO_SNAKE_AUTHOR}
@@ -396,6 +397,14 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
             <div className="detail-meta">
               {featuredScenario.mode} · turn {featuredScenario.turn}
             </div>
+            <div className="you-legend">
+              <span
+                className="you-swatch"
+                style={{ background: featuredYouColor }}
+                aria-hidden="true"
+              />
+              <span>You are the {colorName(featuredYouColor)} snake</span>
+            </div>
             <p className="note">
               {featuredScenario.note || "No note for this scenario."}
             </p>
@@ -432,17 +441,6 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
           snakeInfo={snakeInfo}
         />
         <div className="run-status-row">
-          <span className="now-checking">
-            {running && currentScenario ? (
-              <>
-                now checking: <strong>{shortName(currentScenario.name)}</strong>
-              </>
-            ) : runStatus === "done" ? (
-              "now checking: run complete"
-            ) : (
-              "now checking: —"
-            )}
-          </span>
           <div className="counter" aria-live="polite">
             <span>
               checked <strong>{checked}</strong> of <strong>{total}</strong>
@@ -450,7 +448,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
             <span className="stat pass">passed {passed}</span>
             <span className="stat fail">failed {failed}</span>
             <span className="stat timeout">timed out {timedOut}</span>
-            <span className="stat error">errors {errors}</span>
+            <span className="stat errors">errors {errors}</span>
           </div>
         </div>
         <div className="tiles-head">
