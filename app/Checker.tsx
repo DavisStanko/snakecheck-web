@@ -65,34 +65,6 @@ async function postJson(path: string, body: unknown) {
   }
 }
 
-function fallbackInfo(snakeUrl: string): SnakeInfo {
-  let name = "Your snake";
-  try {
-    const parsed = new URL(snakeUrl);
-    const segment = parsed.pathname.split("/").filter(Boolean).pop();
-    if (segment) {
-      name = decodeURIComponent(segment)
-        .split(/[-_]+/)
-        .filter(Boolean)
-        .map((word) => word[0].toUpperCase() + word.slice(1))
-        .join(" ");
-    } else {
-      name = parsed.hostname;
-    }
-  } catch {
-    name = snakeUrl || "Your snake";
-  }
-  return {
-    name,
-    author: "",
-    color: "#8b5cf6",
-    head: "default",
-    tail: "default",
-    apiversion: "1",
-    warning: "",
-  };
-}
-
 function shortName(name: string) {
   return name.replace(/^test_/, "").replace(/_/g, " ");
 }
@@ -115,6 +87,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
   const [runStatus, setRunStatus] = useState<RunStatus>("idle");
   const [snakeInfo, setSnakeInfo] = useState<SnakeInfo | null>(null);
   const [infoWarning, setInfoWarning] = useState("");
+  const [runError, setRunError] = useState("");
   const [localPanel, setLocalPanel] = useState(false);
   const [results, setResults] = useState<Record<string, CheckResult>>({});
   const [order, setOrder] = useState<string[]>([]);
@@ -194,6 +167,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
     setRunStatus("running");
     setLocalPanel(false);
     setInfoWarning("");
+    setRunError("");
     setSnakeInfo(null);
     setResults({});
     setOrder(allIds);
@@ -214,12 +188,18 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
       setOrder([]);
       return;
     } else {
-      setSnakeInfo(fallbackInfo(trimmed));
-      setInfoWarning(
+      const message =
         typeof infoData?.message === "string"
           ? infoData.message
-          : "Could not read the snake info; checks will report contract failures.",
-      );
+          : "The snake did not answer GET /.";
+      setRunError(`Could not check the snake: ${message}`);
+      setRunStatus("idle");
+      setOrder([]);
+      setResults({});
+      resultsRef.current = {};
+      selectedRef.current = null;
+      setSelectedId(null);
+      return;
     }
 
     for (const scenarioId of allIds) {
@@ -323,6 +303,11 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
         </form>
 
         {infoWarning ? <p className="warning">{infoWarning}</p> : null}
+        {runError ? (
+          <p className="error" role="alert">
+            {runError}
+          </p>
+        ) : null}
       </section>
 
       <section className="progress-card" aria-label="Run progress">
