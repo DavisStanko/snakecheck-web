@@ -26,7 +26,8 @@ SUBMODULE = os.path.join(ROOT, "snakecheck")
 SNAKECHECK_FILE = os.path.join(SUBMODULE, "snakecheck.py")
 SCENARIO_DIR = os.path.join(SUBMODULE, "scenarios")
 
-HTTP_TIMEOUT_SEC = 5.0
+INFO_TIMEOUT_SEC = 5.0
+CHECK_TIMEOUT_SEC = 0.5
 MAX_BODY_BYTES = 64 * 1024
 MAX_REQUEST_BYTES = 16 * 1024
 FALLBACK_COLOR = "#99cc00"
@@ -202,7 +203,13 @@ def _make_connection(target, address, timeout):
     return connection
 
 
-def _request(target, method, payload=None):
+def _timeout_reason(method, timeout):
+    if timeout < 1:
+        return f"request timed out after {int(timeout * 1000)} ms"
+    return f"request timed out after {timeout:.0f}s"
+
+
+def _request(target, method, payload=None, timeout=INFO_TIMEOUT_SEC):
     data = None
     parsed = urllib.parse.urlsplit(target.base_url)
     scheme = parsed.scheme.lower()
@@ -229,7 +236,7 @@ def _request(target, method, payload=None):
     headers["Host"] = host_header
 
     started = time.perf_counter()
-    deadline = started + HTTP_TIMEOUT_SEC
+    deadline = started + timeout
     last_error = None
     last_was_timeout = False
 
@@ -309,7 +316,7 @@ def _request(target, method, payload=None):
         except (TimeoutError, socket.timeout):
             return {
                 "error": "timeout",
-                "reason": f"request timed out after {HTTP_TIMEOUT_SEC:.0f}s",
+                "reason": _timeout_reason(method, timeout),
                 "elapsed_ms": (time.perf_counter() - started) * 1000.0,
             }
         except (ssl.SSLError, OSError, http.client.HTTPException) as exc:
@@ -331,7 +338,7 @@ def _request(target, method, payload=None):
     if last_was_timeout:
         return {
             "error": "timeout",
-            "reason": f"request timed out after {HTTP_TIMEOUT_SEC:.0f}s",
+            "reason": _timeout_reason(method, timeout),
             "elapsed_ms": elapsed_ms,
         }
     return {
@@ -374,7 +381,7 @@ def process_snake_info(body):
     if not isinstance(body, dict):
         raise Rejected(400, "invalid_request", "Expected a JSON object.")
     target = validate_snake_url(body.get("snakeUrl"))
-    response = _request(target, "GET")
+    response = _request(target, "GET", timeout=INFO_TIMEOUT_SEC)
     if "error" in response:
         raise Rejected(502, "snake_error", response["reason"])
     try:
@@ -426,8 +433,18 @@ def process_check(body):
         "reason": "",
     }
 
-    response = _request(target, "POST", core.complete_payload(payload))
+    response = _request(
+        target,
+        "POST",
+        core.complete_payload(payload),
+        timeout=CHECK_TIMEOUT_SEC,
+    )
     result["latencyMs"] = round(response.get("elapsed_ms", 0.0), 1)
+    if response.get("error") == "timeout":
+        result["status"] = "timeout"
+        result["verdict"] = "timeout"
+        result["reason"] = "no reply within 500 ms"
+        return result
     if "error" in response:
         result["reason"] = response["reason"]
         return result
