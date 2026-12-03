@@ -280,7 +280,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
         <div className="eyebrow">snakecheck</div>
         <h1>Find the bugs before the arena does.</h1>
         <p className="lede">
-          Point snakecheck at any Battlesnake. It sends the full set of tactical
+          Point snakecheck at any Battlesnake. It sends {scenarios.length} tactical
           positions to <code>/move</code> and shows the boards, replies, and
           verdicts live.
         </p>
@@ -426,13 +426,11 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
         />
         <div className="run-status-row">
           <div className="counter" aria-live="polite">
-            <span>
-              checked <strong>{checked}</strong> of <strong>{total}</strong>
-            </span>
             <span className="stat pass">passed {passed}</span>
             <span className="stat fail">failed {failed}</span>
             <span className="stat timeout">timed out {timedOut}</span>
             <span className="stat errors">errors {errors}</span>
+            <span className="stat total">total {total}</span>
           </div>
         </div>
         <div className="tiles-head">
