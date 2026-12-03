@@ -109,12 +109,15 @@ code {
 }
 
 .url-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  align-items: flex-end;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
 .url-input {
+  flex: 1 1 300px;
+  min-width: 0;
   width: 100%;
   border: 1px solid rgba(112, 57, 83, 0.24);
   border-radius: 13px;
@@ -153,12 +156,37 @@ code {
   transform: translateY(-1px);
 }
 
+.run-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.demo-control {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.demo-caption {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  padding-left: 2px;
+}
+
 .demo-button {
-  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 50px;
   background: #ffd9e8;
   color: #762041;
   border: 1px solid rgba(142, 45, 91, 0.2);
-  padding: 10px 15px;
+  padding: 7px 12px;
   text-align: left;
 }
 
@@ -166,12 +194,24 @@ code {
   background: #ffcbdf;
 }
 
-.demo-name-link {
-  color: inherit;
+.demo-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
   font-weight: 900;
-  text-decoration: underline;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 3px;
+}
+
+.demo-subtitle {
+  font-size: 0.7rem;
+  font-weight: 700;
+  opacity: 0.78;
+}
+
+.demo-play {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
 }
 
 
@@ -535,9 +575,30 @@ code {
   letter-spacing: -0.02em;
 }
 
+.tiles-head-side {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
 .tiles-note {
   color: var(--muted);
   font-size: 0.82rem;
+}
+
+.demo-checking {
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.demo-checking a {
+  color: #962f60;
+  font-weight: 900;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
 }
 
 .tiles {
@@ -707,11 +768,25 @@ code {
   }
 
   .url-row {
-    grid-template-columns: minmax(0, 1fr);
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .run-actions {
+    width: 100%;
   }
 
   .run-button {
+    flex: 1 1 140px;
     min-height: 46px;
+  }
+
+  .demo-control {
+    flex: 1 1 190px;
+  }
+
+  .demo-button {
+    width: 100%;
   }
 
   .tiles {
