@@ -29,8 +29,6 @@ SCENARIO_DIR = os.path.join(SUBMODULE, "scenarios")
 HTTP_TIMEOUT_SEC = 5.0
 MAX_BODY_BYTES = 64 * 1024
 MAX_REQUEST_BYTES = 16 * 1024
-RUN_IDLE_SECONDS = 15.0
-RUNS_PER_HOUR = 30
 FALLBACK_COLOR = "#99cc00"
 
 
@@ -47,8 +45,6 @@ _scenarios = None
 _scenario_signature = None
 _scenario_lock = threading.Lock()
 
-_rate_lock = threading.Lock()
-_rate_state = {}
 
 
 def _load_snakecheck():
@@ -373,38 +369,11 @@ def _snake_info(base_url, info, warning=""):
     }
 
 
-def _client_ip(handler):
-    platform_forwarded = handler.headers.get("x-vercel-forwarded-for")
-    if platform_forwarded:
-        return platform_forwarded.split(",", 1)[0].strip()
-    real_ip = handler.headers.get("x-real-ip")
-    if real_ip:
-        return real_ip.strip()
-    return handler.client_address[0]
 
-
-def _rate_limit(ip):
-    now = time.monotonic()
-    with _rate_lock:
-        state = _rate_state.setdefault(ip, {"last": 0.0, "runs": []})
-        runs = [stamp for stamp in state["runs"] if now - stamp < 3600.0]
-        state["runs"] = runs
-        if now - state["last"] > RUN_IDLE_SECONDS:
-            if len(runs) >= RUNS_PER_HOUR:
-                raise Rejected(
-                    429,
-                    "rate_limited",
-                    "Too many runs from this address. Try again later.",
-                )
-            runs.append(now)
-        state["last"] = now
-
-
-def process_snake_info(body, client_ip=None):
+def process_snake_info(body):
     if not isinstance(body, dict):
         raise Rejected(400, "invalid_request", "Expected a JSON object.")
     target = validate_snake_url(body.get("snakeUrl"))
-    _rate_limit(client_ip or _client_ip_from_body_hint(body))
     response = _request(target, "GET")
     if "error" in response:
         raise Rejected(502, "snake_error", response["reason"])
@@ -425,7 +394,7 @@ def process_snake_info(body, client_ip=None):
     }
 
 
-def process_check(body, client_ip=None):
+def process_check(body):
     if not isinstance(body, dict):
         raise Rejected(400, "invalid_request", "Expected a JSON object.")
     target = validate_snake_url(body.get("snakeUrl"))
@@ -435,7 +404,6 @@ def process_check(body, client_ip=None):
     scenario = load_scenarios().get(scenario_id)
     if scenario is None:
         raise Rejected(404, "unknown_scenario", f"Unknown scenario: {scenario_id}")
-    _rate_limit(client_ip or _client_ip_from_body_hint(body))
 
     core = _load_snakecheck()
     payload = scenario["payload"]
@@ -478,20 +446,6 @@ def process_check(body, client_ip=None):
     return result
 
 
-def _client_ip_from_body_hint(body):
-    hint = body.get("_clientIp") if isinstance(body, dict) else None
-    return hint if isinstance(hint, str) and hint else "unknown"
-
-
-def process_snake_info_for_ip(body, ip):
-    # The public functions use the request headers; this helper lets the local
-    # development server pass its socket address through the same code path.
-    return process_snake_info(body, ip)
-
-
-def process_check_for_ip(body, ip):
-    return process_check(body, ip)
-
 
 def read_json(handler):
     try:
@@ -518,13 +472,10 @@ def send_json(handler, status_code, payload):
     handler.wfile.write(body)
 
 
-def run_handler(handler, processor, use_ip=False):
+def run_handler(handler, processor):
     try:
         body = read_json(handler)
-        if use_ip:
-            result = processor(body, _client_ip(handler))
-        else:
-            result = processor(body)
+        result = processor(body)
         send_json(handler, 200, result)
     except Rejected as exc:
         send_json(
@@ -545,8 +496,8 @@ def run_handler(handler, processor, use_ip=False):
 
 
 def handle_snake_info(handler):
-    run_handler(handler, process_snake_info_for_ip, use_ip=True)
+    run_handler(handler, process_snake_info)
 
 
 def handle_check(handler):
-    run_handler(handler, process_check_for_ip, use_ip=True)
+    run_handler(handler, process_check)
