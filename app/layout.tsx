@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Caveat, Nunito } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 
 import "./globals.css";
 
@@ -28,7 +29,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${nunito.variable} ${caveat.variable}`}>{children}</body>
+      <body className={`${nunito.variable} ${caveat.variable}`}>
+        {children}
+        <Analytics />
+      </body>
     </html>
   );
 }
