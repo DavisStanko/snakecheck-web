@@ -18,7 +18,6 @@ import type {
   Verdict,
 } from "@/lib/types";
 
-const CONCURRENCY = 8;
 const RANK: Record<Verdict, number> = {
   fail: 0,
   contract: 0,
@@ -27,9 +26,22 @@ const RANK: Record<Verdict, number> = {
 };
 
 type RunStatus = "idle" | "running" | "done";
-type RunMode = "demo" | "full";
 type Json = Record<string, unknown>;
 type AbortLocal = { abortLocal: true };
+
+function nextPaint() {
+  return new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (!settled) {
+        settled = true;
+        resolve();
+      }
+    };
+    requestAnimationFrame(() => requestAnimationFrame(finish));
+    setTimeout(finish, 60);
+  });
+}
 
 async function postJson(path: string, body: unknown) {
   try {
@@ -97,88 +109,41 @@ function verdictLabel(verdict: Verdict) {
   return verdict;
 }
 
-export default function Checker({
-  scenarios,
-  demoIds,
-}: {
-  scenarios: Scenario[];
-  demoIds: string[];
-}) {
+export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
   const [snakeUrl, setSnakeUrl] = useState("");
-  const [mode, setMode] = useState<RunMode>("demo");
   const [runStatus, setRunStatus] = useState<RunStatus>("idle");
   const [snakeInfo, setSnakeInfo] = useState<SnakeInfo | null>(null);
   const [infoWarning, setInfoWarning] = useState("");
   const [localPanel, setLocalPanel] = useState(false);
-  const [runError, setRunError] = useState("");
   const [results, setResults] = useState<Record<string, CheckResult>>({});
   const [order, setOrder] = useState<string[]>([]);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const resultsRef = useRef<Record<string, CheckResult>>({});
-  const startedRef = useRef<Set<string>>(new Set());
-  const focusRef = useRef<string | null>(null);
-  const selectedRef = useRef<string | null>(null);
   const runTokenRef = useRef(0);
 
   const scenarioById = useMemo(
     () => new Map(scenarios.map((scenario) => [scenario.id, scenario])),
     [scenarios],
   );
+  const allIds = useMemo(() => scenarios.map((scenario) => scenario.id), [scenarios]);
 
-  const activeIds = useMemo(
-    () => (mode === "demo" ? demoIds : scenarios.map((scenario) => scenario.id)),
-    [demoIds, mode, scenarios],
-  );
-
-  const displayOrder = order.length ? order : activeIds;
-  const total = order.length || activeIds.length;
+  const displayOrder = order.length ? order : allIds;
+  const total = order.length || allIds.length;
   const checked = Object.keys(results).length;
   const passed = Object.values(results).filter((result) => result.verdict === "pass").length;
   const timedOut = Object.values(results).filter(
     (result) => result.verdict === "timeout",
   ).length;
   const failed = Object.values(results).filter(
-    (result) =>
-      result.verdict === "fail" || result.verdict === "contract",
+    (result) => result.verdict === "fail" || result.verdict === "contract",
   ).length;
 
   const featuredId = selectedId ?? focusId ?? displayOrder[0] ?? null;
   const featuredScenario = featuredId ? scenarioById.get(featuredId) : undefined;
   const featuredResult = featuredId ? results[featuredId] : undefined;
-
   const running = runStatus === "running";
-
-  const resetRun = () => {
-    resultsRef.current = {};
-    startedRef.current = new Set();
-    focusRef.current = null;
-    selectedRef.current = null;
-    setResults({});
-    setOrder([]);
-    setFocusId(null);
-    setSelectedId(null);
-    setRunStatus("idle");
-    setRunError("");
-  };
-
-  const changeMode = (next: RunMode) => {
-    if (running || next === mode) return;
-    setMode(next);
-    resetRun();
-  };
-
-  const pickNext = (excludeId: string, candidates: string[]) => {
-    const startedRunning = candidates.find(
-      (id) =>
-        id !== excludeId &&
-        startedRef.current.has(id) &&
-        !resultsRef.current[id],
-    );
-    if (startedRunning) return startedRunning;
-    return candidates.find((id) => !resultsRef.current[id]) ?? null;
-  };
 
   const fetchCheck = async (
     scenarioId: string,
@@ -211,27 +176,20 @@ export default function Checker({
     };
   };
 
-  const startRun = async (url: string, runMode: RunMode) => {
+  const startRun = async (url: string) => {
     const trimmed = url.trim();
-    if (!trimmed || running) return;
-    const ids = runMode === "demo" ? demoIds : scenarios.map((scenario) => scenario.id);
-    if (!ids.length) return;
+    if (!trimmed || running || !allIds.length) return;
 
     const token = runTokenRef.current + 1;
     runTokenRef.current = token;
-    setMode(runMode);
+    resultsRef.current = {};
     setRunStatus("running");
-    setRunError("");
     setLocalPanel(false);
     setInfoWarning("");
     setSnakeInfo(null);
-    resultsRef.current = {};
-    startedRef.current = new Set();
-    focusRef.current = ids[0];
-    selectedRef.current = null;
     setResults({});
-    setOrder(ids);
-    setFocusId(ids[0]);
+    setOrder(allIds);
+    setFocusId(allIds[0]);
     setSelectedId(null);
 
     const infoResponse = await postJson("/api/snake-info", { snakeUrl: trimmed });
@@ -257,52 +215,29 @@ export default function Checker({
       );
     }
 
-    const queue = ids.slice();
-    let cursor = 0;
-
-    const worker = async () => {
-      while (runTokenRef.current === token) {
-        const index = cursor;
-        cursor += 1;
-        if (index >= queue.length) return;
-        const scenarioId = queue[index];
-        startedRef.current.add(scenarioId);
-        const result = await fetchCheck(scenarioId, trimmed);
-        if (runTokenRef.current !== token) return;
-        if ("abortLocal" in result) {
-          runTokenRef.current += 1;
-          setLocalPanel(true);
-          setRunStatus("idle");
-          setOrder([]);
-          setFocusId(null);
-          return;
-        }
-        resultsRef.current = {
-          ...resultsRef.current,
-          [scenarioId]: result,
-        };
-        setResults(resultsRef.current);
-
-        if (focusRef.current === scenarioId && !selectedRef.current) {
-          window.setTimeout(() => {
-            if (runTokenRef.current !== token) return;
-            if (focusRef.current !== scenarioId || selectedRef.current) return;
-            const next = pickNext(scenarioId, queue);
-            if (next) {
-              focusRef.current = next;
-              setFocusId(next);
-            }
-          }, 550);
-        }
+    for (const scenarioId of allIds) {
+      if (runTokenRef.current !== token) return;
+      setFocusId(scenarioId);
+      const result = await fetchCheck(scenarioId, trimmed);
+      if (runTokenRef.current !== token) return;
+      if ("abortLocal" in result) {
+        runTokenRef.current += 1;
+        setLocalPanel(true);
+        setRunStatus("idle");
+        setOrder([]);
+        setFocusId(null);
+        return;
       }
-    };
-
-    await Promise.all(
-      Array.from({ length: Math.min(CONCURRENCY, queue.length) }, () => worker()),
-    );
+      resultsRef.current = {
+        ...resultsRef.current,
+        [scenarioId]: result,
+      };
+      setResults(resultsRef.current);
+      await nextPaint();
+    }
     if (runTokenRef.current !== token) return;
 
-    const sorted = [...ids].sort((a, b) => {
+    const sorted = [...allIds].sort((a, b) => {
       const aRank = RANK[resultsRef.current[a]?.verdict ?? "fail"];
       const bRank = RANK[resultsRef.current[b]?.verdict ?? "fail"];
       return aRank - bRank;
@@ -314,18 +249,17 @@ export default function Checker({
 
   const submitRun = (event: FormEvent) => {
     event.preventDefault();
-    void startRun(snakeUrl, mode);
+    void startRun(snakeUrl);
   };
 
   const startDemo = () => {
     setSnakeUrl(DEMO_SNAKE_URL);
-    void startRun(DEMO_SNAKE_URL, "demo");
+    void startRun(DEMO_SNAKE_URL);
   };
 
   const toggleSelected = (id: string) => {
-    const next = selectedRef.current === id ? null : id;
-    selectedRef.current = next;
-    setSelectedId(next);
+    if (running) return;
+    setSelectedId((current) => (current === id ? null : id));
   };
 
   return (
@@ -334,10 +268,9 @@ export default function Checker({
         <div className="eyebrow">snakecheck web demo</div>
         <h1>Find the bugs before the arena does.</h1>
         <p className="lede">
-          Point snakecheck at any Battlesnake. It sends a set of tactical
+          Point snakecheck at any Battlesnake. It sends the full set of tactical
           positions to <code>/move</code> and shows the boards, replies, and
-          verdicts live. The full command-line tool runs the entire suite
-          locally; this page defaults to a fast curated set.
+          verdicts live. The command-line tool runs the same checks locally.
         </p>
       </header>
 
@@ -374,24 +307,7 @@ export default function Checker({
         </div>
 
         <div className="run-options">
-          <div className="segmented" role="group" aria-label="Run size">
-            <button
-              type="button"
-              className={mode === "demo" ? "selected" : ""}
-              onClick={() => changeMode("demo")}
-              disabled={running}
-            >
-              Demo set ({demoIds.length})
-            </button>
-            <button
-              type="button"
-              className={mode === "full" ? "selected" : ""}
-              onClick={() => changeMode("full")}
-              disabled={running}
-            >
-              Full suite ({scenarios.length})
-            </button>
-          </div>
+          <div className="suite-label">Full suite · {scenarios.length} scenarios</div>
           <div className="counter" aria-live="polite">
             <span>
               checked <strong>{checked}</strong> of <strong>{total}</strong>
@@ -419,7 +335,6 @@ export default function Checker({
           </div>
         ) : null}
         {infoWarning ? <p className="warning">{infoWarning}</p> : null}
-        {runError ? <p className="error">{runError}</p> : null}
       </section>
 
       {localPanel ? (
@@ -525,6 +440,7 @@ export default function Checker({
                   selectedId === id ? "selected" : ""
                 }`}
                 onClick={() => toggleSelected(id)}
+                disabled={running}
                 title={scenario?.name ?? id}
               >
                 <span className="tile-name">{shortName(scenario?.name ?? id)}</span>
@@ -547,23 +463,6 @@ export default function Checker({
         aria-label="Get the snakecheck CLI tool"
       >
         <span className="gh-note-text">power user? get the CLI tool</span>
-        <svg className="gh-arrow" viewBox="0 0 120 70" aria-hidden="true">
-          <path
-            d="M6 62c9-26 34-44 60-40 14 2 24 11 29 25 2 6 2 12 1 18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-          <path
-            d="M87 54c3 5 6 9 9 13 4-3 8-6 13-8"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
         <span className="gh-logo" aria-hidden="true">
           <svg viewBox="0 0 16 16" width="22" height="22" fill="currentColor">
             <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.47 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
