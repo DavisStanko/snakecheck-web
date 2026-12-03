@@ -5,7 +5,6 @@ import type { FormEvent } from "react";
 
 import Board from "@/components/Board";
 import ProgressSnake from "@/components/ProgressSnake";
-import { YOU_FALLBACK_COLOR, colorName, validColor } from "@/lib/colors";
 import {
   CLI_URL,
   DEMO_SNAKE_AUTHOR,
@@ -154,14 +153,6 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
     : runStatus === "done" && featuredId
       ? results[featuredId]
       : undefined;
-  const featuredYou = featuredScenario?.board.snakes.find(
-    (snake) => snake.id === featuredScenario.you?.id,
-  );
-  const featuredYouColor = validColor(snakeInfo?.color)
-    ? snakeInfo.color
-    : validColor(featuredYou?.customizations?.color)
-      ? featuredYou.customizations.color
-      : YOU_FALLBACK_COLOR;
   const running = runStatus === "running";
 
   const fetchCheck = async (
@@ -396,14 +387,6 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
             <h2>{shortName(featuredScenario.name)}</h2>
             <div className="detail-meta">
               {featuredScenario.mode} · turn {featuredScenario.turn}
-            </div>
-            <div className="you-legend">
-              <span
-                className="you-swatch"
-                style={{ background: featuredYouColor }}
-                aria-hidden="true"
-              />
-              <span>You are the {colorName(featuredYouColor)} snake</span>
             </div>
             <p className="note">
               {featuredScenario.note || "No note for this scenario."}
