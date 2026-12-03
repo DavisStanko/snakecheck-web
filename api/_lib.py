@@ -239,13 +239,11 @@ def _request(target, method, payload=None, timeout=INFO_TIMEOUT_SEC):
 
     started = time.perf_counter()
     deadline = started + timeout
-    last_error = None
-    last_was_timeout = False
+    failures = []
 
     for address in target.addresses:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            last_was_timeout = True
             break
 
         connection = None
@@ -253,20 +251,17 @@ def _request(target, method, payload=None, timeout=INFO_TIMEOUT_SEC):
             connection = _make_connection(target, address, remaining)
             connection.connect()
         except (TimeoutError, socket.timeout) as exc:
-            last_error = exc
-            last_was_timeout = True
+            failures.append((address, "timed out"))
             if connection is not None:
                 connection.close()
             continue
         except (ssl.SSLError, OSError, http.client.HTTPException) as exc:
-            last_error = exc
-            last_was_timeout = False
+            failures.append((address, str(exc)))
             if connection is not None:
                 connection.close()
             continue
         except Exception as exc:  # noqa: BLE001
-            last_error = exc
-            last_was_timeout = False
+            failures.append((address, str(exc)))
             if connection is not None:
                 connection.close()
             continue
@@ -337,15 +332,18 @@ def _request(target, method, payload=None, timeout=INFO_TIMEOUT_SEC):
             connection.close()
 
     elapsed_ms = (time.perf_counter() - started) * 1000.0
-    if last_was_timeout:
+    if failures and all(reason == "timed out" for _, reason in failures):
         return {
             "error": "timeout",
             "reason": _timeout_reason(method, timeout),
             "elapsed_ms": elapsed_ms,
         }
+    detail = "; ".join(
+        f"{address}: {reason}" for address, reason in failures
+    ) or "no addresses to try"
     return {
         "error": "connection",
-        "reason": f"connection error: {last_error}",
+        "reason": f"connection error: {detail}",
         "elapsed_ms": elapsed_ms,
     }
 
