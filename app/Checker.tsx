@@ -325,10 +325,10 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
                   <svg className="demo-play" viewBox="0 0 12 12" aria-hidden="true">
                     <path d="M2 1.5v9l8-4.5z" fill="currentColor" />
                   </svg>
-                  No snake? Run {DEMO_SNAKE_NAME}
+                  No snake? No problem!
                 </span>
                 <span className="demo-subtitle">
-                  demo snake by {DEMO_SNAKE_AUTHOR}
+                  Use {DEMO_SNAKE_NAME} by {DEMO_SNAKE_AUTHOR}
                 </span>
               </button>
             </div>
