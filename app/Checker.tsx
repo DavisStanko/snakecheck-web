@@ -465,9 +465,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
               >
                 <span className="tile-name">{shortName(scenario?.name ?? id)}</span>
                 <span className="tile-meta">
-                  {result
-                    ? `${result.played ?? "—"} · ${Math.round(result.latencyMs)} ms`
-                    : "queued"}
+                  {result ? `${Math.round(result.latencyMs)} ms` : "queued"}
                 </span>
               </button>
             );
