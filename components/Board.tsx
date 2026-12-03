@@ -205,7 +205,9 @@ export default function Board({
         width={svgWidth}
         height={svgHeight}
         rx={14}
-        fill="#e4e8ee"
+        fill="#cbd5e1"
+        stroke="rgba(71, 85, 105, 0.34)"
+        strokeWidth={1.5}
       />
       {Array.from({ length: width * height }, (_, index) => {
         const x = index % width;
@@ -218,7 +220,9 @@ export default function Board({
             width={CELL}
             height={CELL}
             rx={3}
-            fill="#f1f1f1"
+            fill="#fafbfd"
+            stroke="#e2e8f0"
+            strokeWidth={0.75}
           />
         );
       })}
