@@ -15,7 +15,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = self.path.split("?", 1)[0].rstrip("/")
         if path == "/api/snake-info":
-            _lib.run_handler(self, _lib.process_snake_info, use_ip=False)
+            _lib.run_handler(self, _lib.process_snake_info_for_ip, use_ip=True)
         elif path == "/api/check":
             _lib.run_handler(self, _lib.process_check_for_ip, use_ip=True)
         else:
