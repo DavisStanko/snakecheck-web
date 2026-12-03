@@ -270,7 +270,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
         <div className="eyebrow">snakecheck</div>
         <h1>Find the bugs before matchmaking does.</h1>
         <p className="lede">
-          Point snakecheck at any Battlesnake to test against {scenarios.length}{" "}
+          Link any Battlesnake to test against {scenarios.length}{" "}
           tactical positions in seconds.
         </p>
       </header>
