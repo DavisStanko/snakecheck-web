@@ -38,12 +38,15 @@ npm run build
 
 The repository is set up for Vercel with the Next.js app and the Python functions in the same project. The Python functions import the pinned `snakecheck/snakecheck.py` from the submodule.
 
-Remaining steps if the Vercel CLI is not available or not signed in:
+Production: https://snakecheck-web.vercel.app
 
-1. Install the Vercel CLI and sign in: `npm i -g vercel && vercel login`.
-2. Link or create the project from this directory: `vercel link` (or `vercel --yes`), then confirm the Python runtime is detected for `api/*.py`.
-3. Deploy: `vercel --prod`.
-4. In the Vercel project, add the domain `snakecheck.davisstanko.com` and point the DNS record at Vercel as instructed by the dashboard.
+The Vercel project `snakecheck-web` is connected to this GitHub repository and has `snakecheck.davisstanko.com` attached. The custom domain still needs the CNAME record that Vercel recommends (run `vercel domains verify snakecheck.davisstanko.com` for the current target) added at the DNS provider before it resolves.
+
+To deploy manually:
+
+```bash
+npx vercel@latest --prod
+```
 
 ## License
 
