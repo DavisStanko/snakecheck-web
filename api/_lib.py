@@ -32,17 +32,10 @@ SNAKECHECK_FILE = os.path.join(SUBMODULE, "snakecheck.py")
 SCENARIO_DIR = os.path.join(SUBMODULE, "scenarios")
 
 INFO_TIMEOUT_SEC = 5.0
-CHECK_TIMEOUT_SEC = 0.5
-# The relay hop adds two network legs around the snake's own response time,
-# so it gets its own longer socket timeout. Grading still uses the worker's
-# upstream time, so the snake is only ever charged for its own thinking.
-RELAY_TIMEOUT_SEC = 2.0
-# A check waits this long for a reply even though the grading budget is
-# 500 ms: a late reply is still read, so its real latency is reported
-# (501 ms vs 800 ms) under a timed-out verdict. The wait stays short
-# because a snake that hangs on every move otherwise holds a function
-# for the full window on all 93 checks of a run.
-CHECK_WAIT_SEC = 1.0
+# One limit for every check request, relayed or not. Grading still marks
+# any reply over 500 ms as timed out; the longer wait only means a late
+# reply is read, so its real latency is reported instead of no number.
+CHECK_TIMEOUT_SEC = 2.0
 MAX_BODY_BYTES = 64 * 1024
 MAX_REQUEST_BYTES = 16 * 1024
 FALLBACK_COLOR = "#99cc00"
@@ -419,18 +412,16 @@ def _relay_request(target, method, data, headers, request_target, timeout):
     proxy_headers["X-Target-URL"] = target_url
     proxy_headers["X-Proxy-Secret"] = proxy_secret
 
-    relay_timeout = max(timeout, RELAY_TIMEOUT_SEC)
-
     started = time.perf_counter()
     connection = None
     try:
         if proxy.scheme.lower() == "https":
             connection = http.client.HTTPSConnection(
-                proxy.hostname, proxy.port or 443, timeout=relay_timeout
+                proxy.hostname, proxy.port or 443, timeout=timeout
             )
         else:
             connection = http.client.HTTPConnection(
-                proxy.hostname, proxy.port or 80, timeout=relay_timeout
+                proxy.hostname, proxy.port or 80, timeout=timeout
             )
         connection.request(
             method, proxy.path or "/", body=data, headers=proxy_headers
@@ -471,7 +462,7 @@ def _relay_request(target, method, data, headers, request_target, timeout):
         return {"status": status, "body": body, "elapsed_ms": relay_elapsed_ms}
     except (TimeoutError, socket.timeout):
         print(
-            f"relay: no reply within {relay_timeout:.1f}s for {target_url}",
+            f"relay: no reply within {timeout:.1f}s for {target_url}",
             file=sys.stderr,
         )
         return {
@@ -582,7 +573,7 @@ def process_check(body):
         target,
         "POST",
         core.complete_payload(payload),
-        timeout=CHECK_WAIT_SEC,
+        timeout=CHECK_TIMEOUT_SEC,
     )
     result["latencyMs"] = round(response.get("elapsed_ms", 0.0), 1)
     if response.get("error") == "timeout":
