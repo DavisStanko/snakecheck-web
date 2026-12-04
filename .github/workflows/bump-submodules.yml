@@ -20,7 +20,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          token: ${{ secrets.PARENT_REPOS_PAT }}
+          token: ${{ secrets.SUBMODULE_BUMP_PAT }}
           submodules: recursive
           fetch-depth: 0
 
@@ -90,7 +90,7 @@ jobs:
 
       - name: Open a pull request with the bump
         env:
-          GH_TOKEN: ${{ secrets.PARENT_REPOS_PAT }}
+          GH_TOKEN: ${{ secrets.SUBMODULE_BUMP_PAT }}
           TARGET_SHA: ${{ github.event.client_payload.sha }}
         run: |
           if git diff --quiet -- snakecheck; then
