@@ -130,6 +130,8 @@ def validate_snake_url(value):
     if not isinstance(value, str) or not value.strip():
         raise Rejected(400, "invalid_url", "Enter a snake URL.")
     raw = value.strip()
+    if "://" not in raw:
+        raw = "https://" + raw
     try:
         parsed = urllib.parse.urlsplit(raw)
         port = parsed.port
