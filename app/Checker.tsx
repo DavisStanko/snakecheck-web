@@ -283,7 +283,8 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
         <form className="url-row" onSubmit={submitRun}>
           <input
             className="url-input"
-            type="url"
+            type="text"
+            inputMode="url"
             value={snakeUrl}
             onChange={(event) => setSnakeUrl(event.target.value)}
             placeholder="https://your-snake.example.com"
