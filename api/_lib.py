@@ -10,6 +10,7 @@ grader from the pinned snakecheck submodule.
 
 from __future__ import annotations
 
+import errno
 import glob
 import http.client
 import importlib.util
@@ -243,6 +244,7 @@ def _request(target, method, payload=None, timeout=INFO_TIMEOUT_SEC):
     started = time.perf_counter()
     deadline = started + timeout
     failures = []
+    failure_errnos = []
 
     for address in target.addresses:
         remaining = deadline - time.monotonic()
@@ -260,11 +262,13 @@ def _request(target, method, payload=None, timeout=INFO_TIMEOUT_SEC):
             continue
         except (ssl.SSLError, OSError, http.client.HTTPException) as exc:
             failures.append((address, str(exc)))
+            failure_errnos.append(getattr(exc, "errno", None))
             if connection is not None:
                 connection.close()
             continue
         except Exception as exc:  # noqa: BLE001
             failures.append((address, str(exc)))
+            failure_errnos.append(getattr(exc, "errno", None))
             if connection is not None:
                 connection.close()
             continue
@@ -334,6 +338,20 @@ def _request(target, method, payload=None, timeout=INFO_TIMEOUT_SEC):
         finally:
             connection.close()
 
+    all_ipv6 = bool(target.addresses) and all(
+        ":" in address for address in target.addresses
+    )
+    ipv6_unreachable = any(
+        code in (errno.EADDRNOTAVAIL, errno.ENETUNREACH)
+        for code in failure_errnos
+    )
+    if all_ipv6 or ipv6_unreachable:
+        relayed = _relay_request(
+            target, method, data, headers, request_target, timeout
+        )
+        if relayed is not None:
+            return relayed
+
     elapsed_ms = (time.perf_counter() - started) * 1000.0
     if failures and all(reason == "timed out" for _, reason in failures):
         return {
@@ -349,6 +367,101 @@ def _request(target, method, payload=None, timeout=INFO_TIMEOUT_SEC):
         "reason": f"connection error: {detail}",
         "elapsed_ms": elapsed_ms,
     }
+
+
+def _relay_request(target, method, data, headers, request_target, timeout):
+    """Retry one request through the IPv6 relay worker.
+
+    Vercel has no IPv6 egress, so a snake that only resolves to IPv6
+    addresses fails every direct connection with EADDRNOTAVAIL.  The relay
+    is a Cloudflare Worker that performs the same request from a network
+    with IPv6 connectivity.  The target host was already validated by
+    validate_snake_url before this runs.  Returns None when the relay is
+    not configured, otherwise the same result dict shape as _request.
+    Latency uses the worker's X-Upstream-Ms header when present, so the
+    relay hop is not charged against the snake's response time.
+    """
+    proxy_url = os.environ.get("IPV6_PROXY_URL", "").strip()
+    proxy_secret = os.environ.get("IPV6_PROXY_SECRET", "").strip()
+    if not proxy_url or not proxy_secret:
+        return None
+
+    base = urllib.parse.urlsplit(target.base_url)
+    target_url = f"{base.scheme.lower()}://{base.netloc}{request_target}"
+
+    if target.port in (80, 443):
+        failure_reason = (
+            "That snake is IPv6-only, and the IPv6 relay could not reach "
+            "it either. Try again later, or check it with the snakecheck CLI."
+        )
+    else:
+        failure_reason = (
+            f"That snake is IPv6-only, and the IPv6 relay cannot reach it "
+            f"on port {target.port}. IPv6-only snakes on non-standard ports "
+            "cannot be checked on the web; use the snakecheck CLI instead."
+        )
+
+    proxy = urllib.parse.urlsplit(proxy_url)
+    proxy_headers = {
+        key: value for key, value in headers.items() if key.lower() != "host"
+    }
+    proxy_headers["X-Target-URL"] = target_url
+    proxy_headers["X-Proxy-Secret"] = proxy_secret
+
+    started = time.perf_counter()
+    connection = None
+    try:
+        if proxy.scheme.lower() == "https":
+            connection = http.client.HTTPSConnection(
+                proxy.hostname, proxy.port or 443, timeout=timeout
+            )
+        else:
+            connection = http.client.HTTPConnection(
+                proxy.hostname, proxy.port or 80, timeout=timeout
+            )
+        connection.request(
+            method, proxy.path or "/", body=data, headers=proxy_headers
+        )
+        response = connection.getresponse()
+        status = response.status
+        upstream_ms = response.getheader("X-Upstream-Ms")
+        body = response.read(MAX_BODY_BYTES + 1)
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        try:
+            relay_elapsed_ms = float(upstream_ms)
+        except (TypeError, ValueError):
+            relay_elapsed_ms = elapsed_ms
+
+        if 300 <= status < 400:
+            return {
+                "error": "http",
+                "status": status,
+                "reason": f"redirect not followed (HTTP {status})",
+                "elapsed_ms": relay_elapsed_ms,
+            }
+        if status >= 400:
+            return {
+                "error": "relay",
+                "reason": failure_reason,
+                "elapsed_ms": elapsed_ms,
+            }
+        if len(body) > MAX_BODY_BYTES:
+            return {
+                "error": "body_too_large",
+                "reason": f"response body exceeded {MAX_BODY_BYTES // 1024} KB",
+                "elapsed_ms": relay_elapsed_ms,
+            }
+        return {"status": status, "body": body, "elapsed_ms": relay_elapsed_ms}
+    except Exception:  # noqa: BLE001 - a failed relay is a clean error result
+        return {
+            "error": "relay",
+            "reason": failure_reason,
+            "elapsed_ms": (time.perf_counter() - started) * 1000.0,
+        }
+    finally:
+        if connection is not None:
+            connection.close()
+
 
 def _derived_name(base_url, info):
     if isinstance(info.get("name"), str) and info["name"].strip():
