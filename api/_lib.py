@@ -130,8 +130,6 @@ def validate_snake_url(value):
     if not isinstance(value, str) or not value.strip():
         raise Rejected(400, "invalid_url", "Enter a snake URL.")
     raw = value.strip()
-    if "://" not in raw:
-        raw = "https://" + raw
     try:
         parsed = urllib.parse.urlsplit(raw)
         port = parsed.port
@@ -389,17 +387,18 @@ def process_snake_info(body):
     try:
         info = json.loads(response["body"].decode("utf-8"))
     except Exception:
-        info = {}
-    warning = ""
-    if not isinstance(info, dict):
-        info = {}
-    if "error" not in response and not info:
-        warning = "GET / answered, but it did not return Battlesnake info."
+        info = None
+    if not isinstance(info, dict) or info.get("apiversion") is None:
+        raise Rejected(
+            422,
+            "not_a_snake",
+            "GET / answered, but it did not return Battlesnake data, so this does not look like a snake server.",
+        )
     return {
         "ok": True,
         "outcome": "info",
         "snakeUrl": target.base_url,
-        "info": _snake_info(target.base_url, info, warning),
+        "info": _snake_info(target.base_url, info),
     }
 
 
