@@ -38,9 +38,11 @@ CHECK_TIMEOUT_SEC = 0.5
 # upstream time, so the snake is only ever charged for its own thinking.
 RELAY_TIMEOUT_SEC = 2.0
 # A check waits this long for a reply even though the grading budget is
-# 500 ms, matching the official tester: a late reply is still read, so its
-# real latency is reported (501 ms vs 800 ms) under a timed-out verdict.
-CHECK_WAIT_SEC = 5.0
+# 500 ms: a late reply is still read, so its real latency is reported
+# (501 ms vs 800 ms) under a timed-out verdict. The wait stays short
+# because a snake that hangs on every move otherwise holds a function
+# for the full window on all 93 checks of a run.
+CHECK_WAIT_SEC = 1.0
 MAX_BODY_BYTES = 64 * 1024
 MAX_REQUEST_BYTES = 16 * 1024
 FALLBACK_COLOR = "#99cc00"
