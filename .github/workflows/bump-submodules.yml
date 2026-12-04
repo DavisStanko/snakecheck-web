@@ -60,8 +60,8 @@ jobs:
           files = sorted(glob.glob("snakecheck/scenarios/*.json"))
           assert files, "no scenario files found"
           for filename in files:
-              with open(filename, encoding="utf-8") as handle:
-                  json.load(handle)
+            with open(filename, encoding="utf-8") as handle:
+              json.load(handle)
           print(f"{len(files)} scenario files parse")
           PY
 
@@ -77,11 +77,11 @@ jobs:
 
           print(_lib.verify_imports())
           for filename in ("api/check.py", "api/snake-info.py"):
-              name = "fn_" + os.path.basename(filename).replace("-", "_").replace(".py", "")
-              spec = importlib.util.spec_from_file_location(name, filename)
-              module = importlib.util.module_from_spec(spec)
-              spec.loader.exec_module(module)
-              assert hasattr(module, "handler"), filename
+            name = "fn_" + os.path.basename(filename).replace("-", "_").replace(".py", "")
+            spec = importlib.util.spec_from_file_location(name, filename)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            assert hasattr(module, "handler"), filename
           print("API handlers import")
           PY
 
@@ -111,9 +111,13 @@ jobs:
           git push origin "$BRANCH"
           if gh pr list --head "$BRANCH" --state open --json number | grep -q number; then
             echo "a pull request already exists for $BRANCH"
+            PR_NUMBER=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
           else
-            gh pr create --base main --head "$BRANCH" \
+            PR_URL=$(gh pr create --base main --head "$BRANCH" \
               --title "chore: bump snakecheck submodule" \
-              --body "Automated snakecheck pointer bump. Scenario parsing, API imports, and the TypeScript typecheck passed in the workflow run that opened this pull request."
+              --body "Automated snakecheck pointer bump. Scenario parsing, API imports, and the TypeScript typecheck passed in the workflow run that opened this pull request.")
+            PR_NUMBER=$(basename "$PR_URL")
           fi
-          gh pr merge --auto --squash "$BRANCH"
+          for i in 1 2 3 4 5; do
+            gh pr merge --auto --squash "$PR_NUMBER" && break || sleep 5
+          done
