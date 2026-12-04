@@ -32,9 +32,7 @@ SNAKECHECK_FILE = os.path.join(SUBMODULE, "snakecheck.py")
 SCENARIO_DIR = os.path.join(SUBMODULE, "scenarios")
 
 INFO_TIMEOUT_SEC = 5.0
-# One limit for every check request, relayed or not. Grading still marks
-# any reply over 500 ms as timed out; the longer wait only means a late
-# reply is read, so its real latency is reported instead of no number.
+# One limit for every check; grading still times out replies over 500 ms.
 CHECK_TIMEOUT_SEC = 2.0
 MAX_BODY_BYTES = 64 * 1024
 MAX_REQUEST_BYTES = 16 * 1024
