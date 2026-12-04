@@ -12,6 +12,7 @@ import {
   DEMO_SNAKE_NAME,
   DEMO_SNAKE_URL,
 } from "@/lib/demo";
+import { scenarioTitle } from "@/lib/scenarioTitle";
 import type {
   CheckResult,
   Expectation,
@@ -64,10 +65,6 @@ async function postJson(path: string, body: unknown) {
       } as Json,
     };
   }
-}
-
-function shortName(name: string) {
-  return name.replace(/^test_/, "").replace(/_/g, " ");
 }
 
 function acceptedLabel(expect: Expectation | undefined) {
@@ -387,7 +384,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
                 </span>
               </div>
             ) : null}
-            <h2>{shortName(featuredScenario.name)}</h2>
+            <h2>{scenarioTitle(featuredScenario.name)}</h2>
             <div className="detail-meta">{featuredScenario.mode}</div>
             <SnakeHealthBars
               board={featuredScenario.board}
@@ -448,7 +445,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
                 onClick={() => selectScenario(id)}
                 title={scenario?.name ?? id}
               >
-                <span className="tile-name">{shortName(scenario?.name ?? id)}</span>
+                <span className="tile-name">{scenarioTitle(scenario?.name ?? id)}</span>
               </button>
             );
           })}
