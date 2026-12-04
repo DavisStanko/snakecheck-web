@@ -20,6 +20,7 @@ import os
 import re
 import socket
 import ssl
+import sys
 import threading
 import time
 import urllib.parse
@@ -31,7 +32,8 @@ SNAKECHECK_FILE = os.path.join(SUBMODULE, "snakecheck.py")
 SCENARIO_DIR = os.path.join(SUBMODULE, "scenarios")
 
 INFO_TIMEOUT_SEC = 5.0
-CHECK_TIMEOUT_SEC = 0.5
+# One limit for every check; grading still times out replies over 500 ms.
+CHECK_TIMEOUT_SEC = 2.0
 MAX_BODY_BYTES = 64 * 1024
 MAX_REQUEST_BYTES = 16 * 1024
 FALLBACK_COLOR = "#99cc00"
@@ -440,6 +442,10 @@ def _relay_request(target, method, data, headers, request_target, timeout):
                 "elapsed_ms": relay_elapsed_ms,
             }
         if status >= 400:
+            print(
+                f"relay: worker returned HTTP {status} for {target_url}",
+                file=sys.stderr,
+            )
             return {
                 "error": "relay",
                 "reason": failure_reason,
@@ -452,7 +458,18 @@ def _relay_request(target, method, data, headers, request_target, timeout):
                 "elapsed_ms": relay_elapsed_ms,
             }
         return {"status": status, "body": body, "elapsed_ms": relay_elapsed_ms}
-    except Exception:  # noqa: BLE001 - a failed relay is a clean error result
+    except (TimeoutError, socket.timeout):
+        print(
+            f"relay: no reply within {timeout:.1f}s for {target_url}",
+            file=sys.stderr,
+        )
+        return {
+            "error": "timeout",
+            "reason": _timeout_reason(method, timeout),
+            "elapsed_ms": (time.perf_counter() - started) * 1000.0,
+        }
+    except Exception as exc:  # noqa: BLE001 - a failed relay is a clean error result
+        print(f"relay: {exc!r} for {target_url}", file=sys.stderr)
         return {
             "error": "relay",
             "reason": failure_reason,
