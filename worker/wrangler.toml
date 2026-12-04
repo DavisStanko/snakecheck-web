@@ -2,3 +2,12 @@ name = "snakecheck-ipv6-proxy"
 main = "src/index.js"
 compatibility_date = "2025-06-01"
 workers_dev = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = true
+persist = true
