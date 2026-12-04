@@ -20,7 +20,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          token: ${{ secrets.PARENT_REPOS_PAT }}
+          token: ${{ secrets.SUBMODULE_BUMP_PAT }}
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -32,7 +32,7 @@ jobs:
 
       - name: Open a pull request with the updates
         env:
-          GH_TOKEN: ${{ secrets.PARENT_REPOS_PAT }}
+          GH_TOKEN: ${{ secrets.SUBMODULE_BUMP_PAT }}
         run: |
           if git diff --quiet -- public/customizations; then
             echo "customizations are already up to date"
