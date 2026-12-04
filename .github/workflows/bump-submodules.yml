@@ -1,12 +1,13 @@
 name: Bump snakecheck submodule
 
 on:
-  schedule:
-    - cron: "0 */6 * * *"
+  repository_dispatch:
+    types: [submodule-updated]
   workflow_dispatch:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: bump-snakecheck-submodule
@@ -19,14 +20,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          token: ${{ secrets.PARENT_REPOS_PAT }}
           submodules: recursive
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Advance snakecheck to latest main
+      - name: Advance snakecheck to the dispatched commit
+        env:
+          TARGET_SHA: ${{ github.event.client_payload.sha }}
         run: |
-          git -C snakecheck fetch --depth=1 origin main
-          git -C snakecheck checkout --detach origin/main
+          if [ "${{ github.event_name }}" = "repository_dispatch" ] && [ -n "$TARGET_SHA" ]; then
+            git -C snakecheck fetch origin "$TARGET_SHA"
+            git -C snakecheck checkout --detach "$TARGET_SHA"
+          else
+            git -C snakecheck fetch --depth=1 origin main
+            git -C snakecheck checkout --detach origin/main
+          fi
           echo "snakecheck is at $(git -C snakecheck rev-parse HEAD)"
 
       - name: Set up Python
@@ -80,14 +88,32 @@ jobs:
       - name: Typecheck TypeScript
         run: npm run typecheck
 
-      - name: Commit and push the bump
+      - name: Open a pull request with the bump
+        env:
+          GH_TOKEN: ${{ secrets.PARENT_REPOS_PAT }}
+          TARGET_SHA: ${{ github.event.client_payload.sha }}
         run: |
           if git diff --quiet -- snakecheck; then
-            echo "snakecheck is already at the latest main"
+            echo "snakecheck is already at the target commit"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add snakecheck
+          if [ -n "$TARGET_SHA" ]; then
+            SHORT_SHA=$(echo "$TARGET_SHA" | cut -c1-12)
+          else
+            SHORT_SHA=$(git -C snakecheck rev-parse --short=12 HEAD)
+          fi
+          BRANCH="chore/bump-submodule-$SHORT_SHA"
+          git checkout -b "$BRANCH"
           git commit -m "chore: bump snakecheck submodule"
-          git push origin HEAD:main
+          git push origin "$BRANCH"
+          if gh pr list --head "$BRANCH" --state open --json number | grep -q number; then
+            echo "a pull request already exists for $BRANCH"
+          else
+            gh pr create --base main --head "$BRANCH" \
+              --title "chore: bump snakecheck submodule" \
+              --body "Automated snakecheck pointer bump. Scenario parsing, API imports, and the TypeScript typecheck passed in the workflow run that opened this pull request."
+          fi
+          gh pr merge --auto --squash "$BRANCH"
