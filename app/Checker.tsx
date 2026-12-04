@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 
 import Board from "@/components/Board";
 import ProgressSnake from "@/components/ProgressSnake";
+import SnakeHealthBars from "@/components/SnakeHealthBars";
 import {
   CLI_URL,
   DEMO_SNAKE_AUTHOR,
@@ -388,6 +389,11 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
             ) : null}
             <h2>{shortName(featuredScenario.name)}</h2>
             <div className="detail-meta">{featuredScenario.mode}</div>
+            <SnakeHealthBars
+              board={featuredScenario.board}
+              youId={featuredScenario.you?.id}
+              snakeInfo={snakeInfo}
+            />
             <p className="note">
               {featuredScenario.note || "No note for this scenario."}
             </p>
