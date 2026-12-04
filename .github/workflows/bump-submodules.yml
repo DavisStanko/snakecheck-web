@@ -111,9 +111,13 @@ jobs:
           git push origin "$BRANCH"
           if gh pr list --head "$BRANCH" --state open --json number | grep -q number; then
             echo "a pull request already exists for $BRANCH"
+            PR_NUMBER=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
           else
-            gh pr create --base main --head "$BRANCH" \
+            PR_URL=$(gh pr create --base main --head "$BRANCH" \
               --title "chore: bump snakecheck submodule" \
-              --body "Automated snakecheck pointer bump. Scenario parsing, API imports, and the TypeScript typecheck passed in the workflow run that opened this pull request."
+              --body "Automated snakecheck pointer bump. Scenario parsing, API imports, and the TypeScript typecheck passed in the workflow run that opened this pull request.")
+            PR_NUMBER=$(basename "$PR_URL")
           fi
-          gh pr merge --auto --squash "$BRANCH"
+          for i in 1 2 3 4 5; do
+            gh pr merge --auto --squash "$PR_NUMBER" && break || sleep 5
+          done
