@@ -273,7 +273,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
   return (
     <div className="page-shell">
       <header className="hero">
-        <div className="eyebrow">snakecheck</div>
+        <div className="eyebrow">Snakecheck</div>
         <h1>Find the bugs before matchmaking does.</h1>
         <p className="lede">
           Link any Battlesnake to test against {scenarios.length}{" "}
@@ -457,7 +457,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
         href={CLI_URL}
         target="_blank"
         rel="noreferrer"
-        aria-label="Get the snakecheck CLI tool"
+        aria-label="Get the Snakecheck CLI tool"
       >
         <span className="gh-note-text">Power user? Get the CLI tool</span>
         <span className="gh-logo" aria-hidden="true">

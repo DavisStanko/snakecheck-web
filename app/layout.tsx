@@ -16,9 +16,9 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
-  title: "snakecheck",
+  title: "Snakecheck",
   description:
-    "Check a Battlesnake for common bugs with a live board and the same scenarios as the snakecheck CLI.",
+    "Check a Battlesnake for common bugs with a live board and the same scenarios as the Snakecheck CLI.",
 };
 
 export default function RootLayout({

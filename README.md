@@ -1,18 +1,18 @@
-# snakecheck web
+# Snakecheck web
 
-**Watch the snakecheck scenarios run against any Battlesnake, live on a real board.**
+**Watch the Snakecheck scenarios run against any Battlesnake, live on a real board.**
 
 <p align="center">
-  <img src="screenshot.jpg" alt="snakecheck web screenshot" />
+  <img src="screenshot.jpg" alt="Snakecheck web screenshot" />
 </p>
 
 Live at https://snakecheck-web.vercel.app.
 
-This is the live web app for [snakecheck](https://github.com/DavisStanko/snakecheck), a command-line tool that sends fixed tactical positions to a Battlesnake's `/move` endpoint and grades the replies. Enter a snake URL and the page runs the full suite in scenario order, one check at a time, showing each board, the played move, latency, and the verdict as results arrive.
+This is the live web app for [Snakecheck](https://github.com/DavisStanko/snakecheck), a command-line tool that sends fixed tactical positions to a Battlesnake's `/move` endpoint and grades the replies. Enter a snake URL and the page runs the full suite in scenario order, one check at a time, showing each board, the played move, latency, and the verdict as results arrive.
 
 The page uses the same scenario JSON and grading code as the CLI because the CLI is checked out as a git submodule at `snakecheck/`. The Next.js app serves the page; the API routes are Python serverless functions in `api/`. Run results live in page state only: there is no database or account system.
 
-The web version cannot reach a visitor's local or private snake. For that, use the [snakecheck CLI](https://github.com/DavisStanko/snakecheck); it runs the same scenarios and grading locally in under a minute.
+The web version cannot reach a visitor's local or private snake. For that, use the [Snakecheck CLI](https://github.com/DavisStanko/snakecheck); it runs the same scenarios and grading locally in under a minute.
 
 ## How it works
 
