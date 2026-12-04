@@ -1,10 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { scenarioTitle } from "./scenarioTitle";
 import type { Scenario } from "./types";
 
 const scenarioDir = path.join(process.cwd(), "snakecheck", "scenarios");
-const scenarioFileCollator = new Intl.Collator("en", {
+const scenarioTitleCollator = new Intl.Collator("en", {
   numeric: true,
   sensitivity: "base",
 });
@@ -12,10 +13,9 @@ const scenarioFileCollator = new Intl.Collator("en", {
 export function loadScenarios(): Scenario[] {
   const files = fs
     .readdirSync(scenarioDir)
-    .filter((file) => file.endsWith(".json"))
-    .sort((a, b) => scenarioFileCollator.compare(a, b));
+    .filter((file) => file.endsWith(".json"));
 
-  return files.map((file) => {
+  const scenarios = files.map((file) => {
     const raw = JSON.parse(
       fs.readFileSync(path.join(scenarioDir, file), "utf8"),
     ) as {
@@ -46,4 +46,8 @@ export function loadScenarios(): Scenario[] {
       turn: raw.payload.turn ?? 0,
     };
   });
+
+  return scenarios.sort((a, b) =>
+    scenarioTitleCollator.compare(scenarioTitle(a.name), scenarioTitle(b.name)),
+  );
 }
