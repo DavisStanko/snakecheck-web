@@ -95,6 +95,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
 
   const resultsRef = useRef<Record<string, CheckResult>>({});
   const resultsCardRef = useRef<HTMLElement | null>(null);
+  const featuredRef = useRef<HTMLElement | null>(null);
   const selectedRef = useRef<string | null>(null);
   const runTokenRef = useRef(0);
   const [resultsBelow, setResultsBelow] = useState(false);
@@ -262,6 +263,11 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
   const selectScenario = (id: string) => {
     selectedRef.current = id;
     setSelectedId(id);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        featuredRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
   };
 
   return (
@@ -362,7 +368,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
       ) : null}
 
       {featuredScenario ? (
-        <section className="featured" aria-label="Featured scenario">
+        <section className="featured" aria-label="Featured scenario" ref={featuredRef}>
           <div className="board-column">
             <Board
               board={featuredScenario.board}
