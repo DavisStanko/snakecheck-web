@@ -37,6 +37,10 @@ CHECK_TIMEOUT_SEC = 0.5
 # so it gets its own longer socket timeout. Grading still uses the worker's
 # upstream time, so the snake is only ever charged for its own thinking.
 RELAY_TIMEOUT_SEC = 2.0
+# A check waits this long for a reply even though the grading budget is
+# 500 ms, matching the official tester: a late reply is still read, so its
+# real latency is reported (501 ms vs 800 ms) under a timed-out verdict.
+CHECK_WAIT_SEC = 5.0
 MAX_BODY_BYTES = 64 * 1024
 MAX_REQUEST_BYTES = 16 * 1024
 FALLBACK_COLOR = "#99cc00"
@@ -576,7 +580,7 @@ def process_check(body):
         target,
         "POST",
         core.complete_payload(payload),
-        timeout=CHECK_TIMEOUT_SEC,
+        timeout=CHECK_WAIT_SEC,
     )
     result["latencyMs"] = round(response.get("elapsed_ms", 0.0), 1)
     if response.get("error") == "timeout":
