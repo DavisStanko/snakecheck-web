@@ -424,7 +424,7 @@ export default function Checker({ scenarios }: { scenarios: Scenario[] }) {
           <div className="tiles-head-side">
             {runStatus === "done" ? (
               <span className="tiles-note">
-                failures, then timeouts, then errors, then passes
+                Sorted by result: failures, timeouts, errors, then passes
               </span>
             ) : null}
           </div>
