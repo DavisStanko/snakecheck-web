@@ -108,7 +108,7 @@ jobs:
           BRANCH="chore/bump-submodule-$SHORT_SHA"
           git checkout -b "$BRANCH"
           git commit -m "chore: bump snakecheck submodule"
-          git push origin "$BRANCH"
+          git push --force-with-lease origin "$BRANCH"
           if gh pr list --head "$BRANCH" --state open --json number | grep -q number; then
             echo "a pull request already exists for $BRANCH"
             PR_NUMBER=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
@@ -121,3 +121,17 @@ jobs:
           for i in 1 2 3 4 5; do
             gh pr merge --auto --squash "$PR_NUMBER" && break || sleep 5
           done
+          # Do not end the job until the merge lands: the concurrency group
+          # serializes jobs, not merges, so a queued run could otherwise
+          # check out main before this bump merges and base its own bump
+          # on the old pointer, producing a conflicting pull request.
+          for i in $(seq 1 30); do
+            if [ "$(gh pr view "$PR_NUMBER" --json state --jq .state)" = "MERGED" ]; then
+              break
+            fi
+            sleep 10
+          done
+          if [ "$(gh pr view "$PR_NUMBER" --json state --jq .state)" != "MERGED" ]; then
+            echo "pull request #$PR_NUMBER did not merge within 5 minutes" >&2
+            exit 1
+          fi
