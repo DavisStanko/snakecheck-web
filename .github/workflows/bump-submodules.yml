@@ -20,17 +20,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-        ref: main
+          ref: main
           token: ${{ secrets.SUBMODULE_BUMP_PAT }}
           submodules: recursive
           fetch-depth: 0
       - name: Start from the current main
-      run: |
-      # A run queued behind another bump keeps the main recorded when
-      # the run was created, so re-read main now that the job is
-      # actually running and base the bump on the current commit.
-      git fetch origin main
-      git reset --hard FETCH_HEAD
+        run: |
+          # A run queued behind another bump keeps the main recorded when
+          # the run was created, so re-read main now that the job is
+          # actually running and base the bump on the current commit.
+          git fetch origin main
+          git reset --hard FETCH_HEAD
 
       - name: Advance snakecheck to the dispatched commit
         env:
@@ -122,7 +122,7 @@ jobs:
           # conflicting pull request.
           git fetch origin main
           if [ "$(git rev-parse HEAD^)" != "$(git rev-parse FETCH_HEAD)" ]; then
-          git rebase FETCH_HEAD || { echo "main moved and the bump no longer applies cleanly" >&2; exit 1; }
+            git rebase FETCH_HEAD || { echo "main moved and the bump no longer applies cleanly" >&2; exit 1; }
           fi
           git push --force-with-lease origin "$BRANCH"
           if gh pr list --head "$BRANCH" --state open --json number | grep -q number; then
