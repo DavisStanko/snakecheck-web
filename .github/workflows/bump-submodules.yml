@@ -20,9 +20,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+        ref: main
           token: ${{ secrets.SUBMODULE_BUMP_PAT }}
           submodules: recursive
           fetch-depth: 0
+      - name: Start from the current main
+      run: |
+      # A run queued behind another bump keeps the main recorded when
+      # the run was created, so re-read main now that the job is
+      # actually running and base the bump on the current commit.
+      git fetch origin main
+      git reset --hard FETCH_HEAD
 
       - name: Advance snakecheck to the dispatched commit
         env:
@@ -108,6 +116,14 @@ jobs:
           BRANCH="chore/bump-submodule-$SHORT_SHA"
           git checkout -b "$BRANCH"
           git commit -m "chore: bump snakecheck submodule"
+          # If main moved while this job ran, rebase the bump onto the
+          # current main. If the bump no longer applies cleanly, fail so a
+          # later run retries from current main instead of opening a
+          # conflicting pull request.
+          git fetch origin main
+          if [ "$(git rev-parse HEAD^)" != "$(git rev-parse FETCH_HEAD)" ]; then
+          git rebase FETCH_HEAD || { echo "main moved and the bump no longer applies cleanly" >&2; exit 1; }
+          fi
           git push --force-with-lease origin "$BRANCH"
           if gh pr list --head "$BRANCH" --state open --json number | grep -q number; then
             echo "a pull request already exists for $BRANCH"
