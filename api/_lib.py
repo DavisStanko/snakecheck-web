@@ -483,14 +483,8 @@ def _relay_request(target, method, data, headers, request_target, timeout):
 def _derived_name(base_url, info):
     if isinstance(info.get("name"), str) and info["name"].strip():
         return info["name"].strip()
-    path = urllib.parse.urlsplit(base_url).path.strip("/")
-    if path:
-        slug = urllib.parse.unquote(path.split("/")[-1])
-        words = [part for part in re.split(r"[-_]+", slug) if part]
-        if words:
-            return " ".join(word[:1].upper() + word[1:] for word in words)
-    host = urllib.parse.urlsplit(base_url).hostname or "snake"
-    return host.split(".")[0][:1].upper() + host.split(".")[0][1:]
+    # Never derive a display name from the URL: its path can be a secret.
+    return "Your Snake"
 
 
 def _snake_info(base_url, info, warning=""):
